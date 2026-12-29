@@ -11,6 +11,7 @@ const levels = [
     maxSpeed: 4.5,
     gravity: 17,
     jumpSpeed: 7.2,
+    parTimeSeconds: 120,
     tutorial: true,
     platforms: [
       { x1: 0.25, y1: 4.9, x2: 2.75, y2: 4.9 },
@@ -29,6 +30,7 @@ const levels = [
     maxSpeed: 5.8,
     gravity: 17,
     jumpSpeed: 8.1,
+    parTimeSeconds: 100,
     lanes: [
       { name: "LOWER LANE", x: 0.35, y: 6.35 },
       { name: "UPPER LANE", x: 3.05, y: 4.35 },
@@ -61,6 +63,7 @@ const levels = [
     maxSpeed: 4.8,
     gravity: 17,
     jumpSpeed: 7.4,
+    parTimeSeconds: 105,
     platforms: [
       { x1: 0.25, y1: 4.9, x2: 2.15, y2: 4.9 },
       { x1: 2.15, y1: 4.9, x2: 3.5, y2: 3.9 },
@@ -93,6 +96,7 @@ const levels = [
     maxSpeed: 6.2,
     gravity: 17,
     jumpSpeed: 8.2,
+    parTimeSeconds: 140,
     lanes: [
       { name: "LOWER LANE", x: 0.35, y: 6.35 },
       { name: "UPPER LANE", x: 2.8, y: 4.2 },
@@ -139,6 +143,7 @@ const levels = [
     maxSpeed: 6.4,
     gravity: 17,
     jumpSpeed: 8.4,
+    parTimeSeconds: 170,
     finalChallenge: true,
     lanes: [
       { name: "LOWER RUN", route: "lower", surfaceY: 5.8, x: 0.45, y: 6.5 },
@@ -227,6 +232,8 @@ const progressNotice = document.querySelector("#progress-notice");
 const progressStorageKey = "flywheel-coil-challenge-progress-v1";
 const hudLevel = document.querySelector("#hud-level");
 const hudScore = document.querySelector("#hud-score");
+const hudLevelScore = document.querySelector("#hud-level-score");
+const hudStars = document.querySelector("#hud-stars");
 const hudTimer = document.querySelector("#hud-timer");
 const hudCalibrationValue = document.querySelector("#hud-calibration-value");
 const hudCalibrationTarget = document.querySelector("#hud-calibration-target");
@@ -240,6 +247,24 @@ const hudPolarity = document.querySelector("#hud-polarity");
 const hudPolarityA = document.querySelector("#hud-polarity-a");
 const hudPolarityB = document.querySelector("#hud-polarity-b");
 const hudPolarityStatus = document.querySelector("#hud-polarity-status");
+const performanceCard = document.querySelector("#performance-card");
+const performanceTitle = document.querySelector("#performance-title");
+const performanceStars = document.querySelector("#performance-stars");
+const performanceTotal = document.querySelector("#performance-total");
+const performanceBreakdown = document.querySelector("#performance-breakdown");
+const performanceMistakes = document.querySelector("#performance-mistakes");
+
+const scoringRules = {
+  distancePerUnit: 100,
+  polarityLink: 250,
+  accurateCalibration: 250,
+  bridgeCrossing: 400,
+  firstCompletion: 1000,
+  mistakeFree: 500,
+  speedWithinPar: 500,
+  speedWithinExtendedPar: 250,
+  extendedParMultiplier: 1.5,
+};
 
 let currentLevelIndex = 0;
 let marble;
@@ -269,8 +294,23 @@ let selectedPolarityBlock = 0;
 let draggingPolarityBlock = false;
 let polarityAnimationFrame = 0;
 const bridgeAudioStates = new Map();
-let levelProgress = { unlockedThrough: 0, completedLevels: [] };
+let levelProgress = {
+  unlockedThrough: 0,
+  completedLevels: [],
+  bestScores: Array(levels.length).fill(0),
+  bestStars: Array(levels.length).fill(0),
+  totalScore: 0,
+};
 let score = 0;
+let levelScore = 0;
+let levelMistakes = 0;
+let polarityScoreAwarded = false;
+let repellingMistakeActive = false;
+let calibratedBridges = new Set();
+let crossedBridges = new Set();
+let scoreEvents = [];
+let scoringRouteLane = null;
+let levelCompletionResult = null;
 const highestScoringX = levels.map((level) => level.start.x);
 
 function setProgressNotice(message, isError = false) {
@@ -279,7 +319,17 @@ function setProgressNotice(message, isError = false) {
 }
 
 function getDefaultProgress() {
-  return { unlockedThrough: 0, completedLevels: [] };
+  return {
+    unlockedThrough: 0,
+    completedLevels: [],
+    bestScores: Array(levels.length).fill(0),
+    bestStars: Array(levels.length).fill(0),
+    totalScore: 0,
+  };
+}
+
+function formatStars(stars) {
+  return `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
 }
 
 function loadProgress() {
@@ -305,8 +355,19 @@ function loadProgress() {
 
   const completedLevels = parsedProgress && parsedProgress.completedLevels;
   const unlockedThrough = parsedProgress && parsedProgress.unlockedThrough;
+  const isLegacyProgress = parsedProgress && parsedProgress.version === 1;
+  const hasValidScoring = isLegacyProgress || (parsedProgress
+    && parsedProgress.version === 2
+    && Array.isArray(parsedProgress.bestScores)
+    && parsedProgress.bestScores.length === levels.length
+    && parsedProgress.bestScores.every((value) => Number.isSafeInteger(value) && value >= 0)
+    && Array.isArray(parsedProgress.bestStars)
+    && parsedProgress.bestStars.length === levels.length
+    && parsedProgress.bestStars.every((value) => Number.isInteger(value) && value >= 0 && value <= 3)
+    && Number.isSafeInteger(parsedProgress.totalScore)
+    && parsedProgress.totalScore >= 0);
   const hasValidShape = parsedProgress
-    && parsedProgress.version === 1
+    && hasValidScoring
     && Number.isInteger(unlockedThrough)
     && unlockedThrough >= 0
     && unlockedThrough < levels.length
@@ -324,7 +385,15 @@ function loadProgress() {
     return getDefaultProgress();
   }
 
-  return { unlockedThrough, completedLevels: uniqueCompletedLevels };
+  return {
+    unlockedThrough,
+    completedLevels: uniqueCompletedLevels,
+    bestScores: isLegacyProgress ? Array(levels.length).fill(0) : parsedProgress.bestScores,
+    bestStars: isLegacyProgress ? Array(levels.length).fill(0) : parsedProgress.bestStars,
+    totalScore: isLegacyProgress
+      ? uniqueCompletedLevels.length * scoringRules.firstCompletion
+      : parsedProgress.totalScore,
+  };
 }
 
 function getLevelProgressState(index) {
@@ -341,8 +410,14 @@ function updateProgressOptions() {
 
     button.dataset.state = state;
     button.disabled = state === "locked";
-    button.setAttribute("aria-label", `Level ${index + 1}: ${level.name}, ${stateLabel}`);
-    stateText.textContent = stateLabel;
+    const bestStars = levelProgress.bestStars[index] || 0;
+    button.setAttribute(
+      "aria-label",
+      `Level ${index + 1}: ${level.name}, ${stateLabel}${bestStars ? `, best ${bestStars} of 3 stars` : ""}`,
+    );
+    stateText.textContent = state === "completed"
+      ? `${stateLabel} · ${formatStars(bestStars)}`
+      : stateLabel;
 
     const option = levelSelect.options[index];
     option.disabled = state === "locked";
@@ -350,26 +425,158 @@ function updateProgressOptions() {
   });
 }
 
+function awardPoints(points, reason = "") {
+  if (points <= 0) return;
+  score += points;
+  levelScore += points;
+  if (reason) scoreEvents.push({ points, reason });
+}
+
+function getBridgeScoreKey(level, bridge) {
+  const index = getBridgeTargets(level).indexOf(bridge);
+  return bridge.name || String(index);
+}
+
+function awardAccurateCalibration(level = levels[currentLevelIndex]) {
+  const activeBridge = getNextBridgeTarget(level);
+  if (!activeBridge) return;
+  const bridgeState = getBridgeState(level, activeBridge);
+  const bridgeKey = getBridgeScoreKey(level, activeBridge);
+  if (!bridgeState.connected || !bridgeState.calibrated || calibratedBridges.has(bridgeKey)) return;
+
+  calibratedBridges.add(bridgeKey);
+  awardPoints(
+    scoringRules.accurateCalibration,
+    `Accurate calibration: ${activeBridge.name || "bridge"}`,
+  );
+}
+
+function recordBridgeCrossings(level, previousX) {
+  getRouteBridgeTargets(level).forEach((bridge) => {
+    const bridgeKey = getBridgeScoreKey(level, bridge);
+    const crossingPoint = bridge.x2 + marble.radius;
+    if (previousX >= crossingPoint || marble.x < crossingPoint
+      || !getBridgeState(level, bridge).stable || crossedBridges.has(bridgeKey)) return;
+
+    crossedBridges.add(bridgeKey);
+    if (bridge.lane) scoringRouteLane = bridge.lane;
+    awardPoints(
+      scoringRules.bridgeCrossing,
+      `Stable bridge crossed: ${bridge.name || "bridge"}`,
+    );
+  });
+}
+
+function recordMistake() {
+  levelMistakes += 1;
+}
+
+function getSpeedBonus(level) {
+  if (elapsedGameTime <= level.parTimeSeconds) return scoringRules.speedWithinPar;
+  if (elapsedGameTime <= level.parTimeSeconds * scoringRules.extendedParMultiplier) {
+    return scoringRules.speedWithinExtendedPar;
+  }
+  return 0;
+}
+
+function renderPerformanceSummary(result) {
+  performanceTitle.textContent = `Level ${currentLevelIndex + 1} cleared`;
+  performanceStars.textContent = formatStars(result.stars);
+  performanceStars.setAttribute("aria-label", `${result.stars} of 3 stars earned`);
+  performanceTotal.textContent = `Run score: ${result.runScore.toLocaleString("en-US")} · Best: ${result.bestScore.toLocaleString("en-US")}`;
+  performanceBreakdown.replaceChildren();
+
+  const listedPoints = scoreEvents.reduce((total, event) => total + event.points, 0);
+  const distancePoints = Math.max(0, levelScore - listedPoints);
+  const breakdown = [
+    { points: distancePoints, reason: "Marble distance" },
+    ...scoreEvents,
+  ].filter((event) => event.points > 0);
+  if (result.speedBonus === 0) breakdown.push({ points: 0, reason: "No speed bonus" });
+  breakdown.forEach((event) => {
+    const item = document.createElement("li");
+    item.textContent = `${event.points > 0 ? `+${event.points} · ` : ""}${event.reason}`;
+    performanceBreakdown.append(item);
+  });
+
+  performanceMistakes.textContent = result.mistakes === 0
+    ? "Mistakes: 0 · mistake-free bonus earned."
+    : `Mistakes: ${result.mistakes} · mistake-free bonus not earned.`;
+  performanceCard.hidden = false;
+}
+
+function updateDistanceScore() {
+  if (marble.x <= highestScoringX[currentLevelIndex]) return;
+
+  const distancePoints = Math.floor(
+    (marble.x - highestScoringX[currentLevelIndex]) * scoringRules.distancePerUnit,
+  );
+  awardPoints(distancePoints);
+  highestScoringX[currentLevelIndex] = marble.x;
+}
+
 function recordLevelCompletion(index) {
+  if (levelCompletionResult) return levelCompletionResult;
+
+  const level = levels[index];
+  updateDistanceScore();
   const firstCompletion = !levelProgress.completedLevels.includes(index);
-  if (firstCompletion) score += 1000;
+  if (firstCompletion) {
+    awardPoints(scoringRules.firstCompletion, "First-time level clear");
+  }
+
+  const speedBonus = getSpeedBonus(level);
+  if (speedBonus > 0) awardPoints(speedBonus, "Speed bonus");
+  if (levelMistakes === 0) awardPoints(scoringRules.mistakeFree, "Mistake-free bonus");
+
+  const routeBridges = level.finalChallenge && scoringRouteLane
+    ? getBridgeTargets(level).filter((bridge) => bridge.lane === scoringRouteLane)
+    : getRouteBridgeTargets(level);
+  const allBridgesCalibrated = routeBridges.length > 0
+    && routeBridges.every((bridge) => calibratedBridges.has(getBridgeScoreKey(level, bridge)));
+  const allBridgesCrossed = routeBridges.length > 0
+    && routeBridges.every((bridge) => crossedBridges.has(getBridgeScoreKey(level, bridge)));
+  const cleanRoute = levelMistakes === 0
+    && polarityScoreAwarded
+    && allBridgesCalibrated
+    && allBridgesCrossed;
+  const stars = cleanRoute ? (speedBonus === scoringRules.speedWithinPar ? 3 : 2) : 1;
+
   const completedLevels = [...new Set([...levelProgress.completedLevels, index])].sort((a, b) => a - b);
+  const bestScores = [...levelProgress.bestScores];
+  const bestStars = [...levelProgress.bestStars];
+  bestScores[index] = Math.max(bestScores[index], levelScore);
+  bestStars[index] = Math.max(bestStars[index], stars);
   const nextProgress = {
     unlockedThrough: Math.max(levelProgress.unlockedThrough, Math.min(index + 1, levels.length - 1)),
     completedLevels,
+    bestScores,
+    bestStars,
+    totalScore: score,
   };
-  const serializedProgress = JSON.stringify({ version: 1, ...nextProgress });
+  const result = {
+    stars,
+    bestStars: bestStars[index],
+    runScore: levelScore,
+    bestScore: bestScores[index],
+    mistakes: levelMistakes,
+    speedBonus,
+  };
+  const serializedProgress = JSON.stringify({ version: 2, ...nextProgress });
 
   levelProgress = nextProgress;
   updateProgressOptions();
+  renderPerformanceSummary(result);
   try {
     window.localStorage.setItem(progressStorageKey, serializedProgress);
     setProgressNotice("Progress is saved in this browser. Completed levels can be replayed.");
-    return true;
+    levelCompletionResult = { progressSaved: true, result };
+    return levelCompletionResult;
   } catch (error) {
     console.error("Unable to save level progress.", error);
     setProgressNotice("This level is complete, but progress could not be saved and will be lost when this page closes.", true);
-    return false;
+    levelCompletionResult = { progressSaved: false, result };
+    return levelCompletionResult;
   }
 }
 
@@ -411,6 +618,16 @@ function loadLevel(index) {
   const level = levels[index];
   currentLevelIndex = index;
   bridgeAudioStates.clear();
+  levelScore = 0;
+  levelMistakes = 0;
+  polarityScoreAwarded = false;
+  repellingMistakeActive = false;
+  calibratedBridges = new Set();
+  crossedBridges = new Set();
+  scoreEvents = [];
+  scoringRouteLane = null;
+  levelCompletionResult = null;
+  performanceCard.hidden = true;
   gameFinished = false;
   victoryStartedAt = 0;
   elapsedGameTime = 0;
@@ -425,8 +642,10 @@ function loadLevel(index) {
     draggingPolarityBlock = false;
     polarityBlocks[0].polarity = 1;
     polarityBlocks[0].position = 0.28;
+    polarityBlocks[0].visualPosition = 0.28;
     polarityBlocks[1].polarity = -1;
     polarityBlocks[1].position = 0.72;
+    polarityBlocks[1].visualPosition = 0.72;
     selectedPolarityBlock = 0;
     updateDialReadout();
     updatePolarityControls();
@@ -509,6 +728,12 @@ function playControlSound(frequency = 360) {
   playTone(frequency, 0.035, "square", 0.32);
 }
 
+function awardCorrectPolarity() {
+  if (!getPolarityState().connected || polarityScoreAwarded) return;
+  polarityScoreAwarded = true;
+  awardPoints(scoringRules.polarityLink, "Correct opposite-polarity link");
+}
+
 function playPolarityTransition(wasConnected) {
   const isConnected = getPolarityState().connected;
   if (wasConnected === isConnected) return false;
@@ -516,6 +741,7 @@ function playPolarityTransition(wasConnected) {
   if (isConnected) {
     playTone(660, 0.1, "triangle", 0.7);
     window.setTimeout(() => playTone(880, 0.13, "sine", 0.6), 70);
+    awardCorrectPolarity();
   } else {
     playTone(250, 0.075, "square", 0.32);
   }
@@ -543,15 +769,18 @@ function updateHudAttribute(element, name, value) {
 
 function updateHud() {
   const level = levels[currentLevelIndex];
-  if (marble.x > highestScoringX[currentLevelIndex]) {
-    score += Math.floor((marble.x - highestScoringX[currentLevelIndex]) * 100);
-    highestScoringX[currentLevelIndex] = marble.x;
-  }
+  updateDistanceScore();
 
   const levelText = `Level ${String(currentLevelIndex + 1).padStart(2, "0")} · ${level.name}`;
   if (hudLevel.textContent !== levelText) hudLevel.textContent = levelText;
   const scoreText = score.toLocaleString("en-US");
   if (hudScore.textContent !== scoreText) hudScore.textContent = scoreText;
+  const levelScoreText = `This level: ${levelScore.toLocaleString("en-US")}`;
+  if (hudLevelScore.textContent !== levelScoreText) hudLevelScore.textContent = levelScoreText;
+  const bestStars = levelProgress.bestStars[currentLevelIndex] || 0;
+  const starsText = formatStars(bestStars);
+  if (hudStars.textContent !== starsText) hudStars.textContent = starsText;
+  updateHudAttribute(hudStars, "aria-label", `${bestStars} of 3 best stars`);
 
   const totalSeconds = Math.floor(elapsedGameTime);
   const timerText = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
@@ -989,6 +1218,11 @@ function updateBridgeStatus() {
   const level = levels[currentLevelIndex];
   const targets = getBridgeTargets(level);
   updateBridgeActivationAudio(level, targets);
+  const repelling = getPolarityState().repelling;
+  if (repelling && !repellingMistakeActive) recordMistake();
+  repellingMistakeActive = repelling;
+  awardCorrectPolarity();
+  awardAccurateCalibration(level);
   const pressureState = getTurbinePressureState(level);
   let statusText;
   let statusType;
@@ -1909,8 +2143,10 @@ function updatePhysics(deltaTime) {
     resolveObstacleCollisions(level);
     resolvePlatformCollisions(level, previousX, previousY);
     marble.rotation += marble.velocityX * substep / marble.radius;
+    recordBridgeCrossings(level, previousX);
 
     if (marble.y - marble.radius > level.height + 0.5) {
+      recordMistake();
       resetMarble();
       gameMessage.textContent = "The marble fell into the channel and was returned to the start.";
       playTone(190, 0.16);
@@ -1918,17 +2154,17 @@ function updatePhysics(deltaTime) {
     }
 
     if (isAtGoal()) {
-      const progressSaved = recordLevelCompletion(currentLevelIndex);
+      const completion = recordLevelCompletion(currentLevelIndex);
       gameFinished = true;
       marble.velocityX = 0;
       marble.velocityY = 0;
       if (level.finalChallenge) {
         victoryStartedAt = performance.now();
-        gameMessage.textContent = progressSaved
+        gameMessage.textContent = completion.progressSaved
           ? "Final Flywheel online! All five challenges complete."
           : "Final Flywheel online, but progress could not be saved.";
       } else {
-        gameMessage.textContent = progressSaved
+        gameMessage.textContent = completion.progressSaved
           ? "Flywheel powered! Level complete."
           : "Level complete, but progress could not be saved.";
       }
@@ -2518,7 +2754,7 @@ micrometerResizeObserver.observe(micrometerCanvas);
 const polarityResizeObserver = new ResizeObserver(renderPolarityScene);
 polarityResizeObserver.observe(polarityCanvas);
 levelProgress = loadProgress();
-score = levelProgress.completedLevels.length * 1000;
+score = levelProgress.totalScore;
 createLevelOptions();
 createLevelMenuOptions();
 updateProgressOptions();

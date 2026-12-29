@@ -444,7 +444,7 @@ select {
 
 .hud-metrics {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0.55rem;
 }
 
@@ -475,6 +475,11 @@ select {
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.hud-star-display {
+  color: #ffd078 !important;
+  letter-spacing: 0.08em;
 }
 
 .hud-metric > small,
@@ -1104,6 +1109,61 @@ canvas {
   font-size: 1.2rem;
 }
 
+.performance-card {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.85rem;
+  padding: 0.9rem;
+  border: 1px solid rgb(85 214 190 / 50%);
+  border-radius: 0.75rem;
+  background: linear-gradient(145deg, rgb(29 48 59 / 96%), rgb(16 34 41 / 96%));
+}
+
+.performance-card[hidden] {
+  display: none;
+}
+
+.performance-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.performance-heading .eyebrow {
+  margin-bottom: 0.15rem;
+}
+
+.performance-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.performance-stars {
+  color: #ffd078;
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.performance-total,
+.performance-mistakes {
+  margin: 0;
+  color: #c4d4d7;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.performance-breakdown {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: #a9c1c5;
+  font-size: 0.73rem;
+  line-height: 1.4;
+}
+
 .message {
   min-height: 3.2rem;
   margin: 1rem 0;
@@ -1546,6 +1606,10 @@ footer {
   text-transform: uppercase;
 }
 
+.level-option[data-state="completed"] .level-option-state {
+  color: #ffd078;
+}
+
 .level-option[data-state="locked"] .level-option-state {
   color: #9aabba;
 }
@@ -1554,7 +1618,6 @@ footer {
   color: #ffd078;
 }
 
-.level-option[data-state="completed"] .level-option-state,
 .level-option[data-state="completed"] .level-number {
   color: #73e5ce;
 }
@@ -1586,6 +1649,30 @@ footer {
   color: #b7c5cb;
   font-size: 0.9rem;
   line-height: 1.55;
+}
+
+.score-rules {
+  margin-top: 1.2rem;
+  padding: 0.9rem;
+  border: 1px solid #354c58;
+  border-radius: 0.7rem;
+  background: rgb(10 23 31 / 58%);
+}
+
+.score-rules h3 {
+  margin: 0 0 0.6rem;
+  color: #d9fff4;
+  font-size: 0.95rem;
+}
+
+.score-rules ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding-left: 1.15rem;
+  color: #b7c5cb;
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .dialog-done {

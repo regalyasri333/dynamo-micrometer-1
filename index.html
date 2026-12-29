@@ -105,7 +105,12 @@
             </div>
             <div class="hud-metric">
               <span>Score</span>
-              <strong id="hud-score" title="100 points per new board unit and 1,000 for each first-time level completion.">0</strong>
+              <strong id="hud-score" title="Distance: 100 points per new board unit. Earn bonus points for polarity, calibration, bridge crossings, speed, and mistake-free runs.">0</strong>
+              <small id="hud-level-score">This level: 0</small>
+            </div>
+            <div class="hud-metric">
+              <span>Best stars</span>
+              <strong id="hud-stars" class="hud-star-display" aria-label="0 of 3 best stars">☆☆☆</strong>
             </div>
             <div class="hud-metric">
               <span>Timer</span>
@@ -259,6 +264,19 @@
               </div>
             </div>
 
+            <section class="performance-card" id="performance-card" aria-live="polite" aria-labelledby="performance-title" hidden>
+              <div class="performance-heading">
+                <div>
+                  <p class="eyebrow">Level result</p>
+                  <h3 id="performance-title">Challenge complete</h3>
+                </div>
+                <strong id="performance-stars" class="performance-stars" aria-label="0 of 3 stars">☆☆☆</strong>
+              </div>
+              <p id="performance-total" class="performance-total"></p>
+              <ul id="performance-breakdown" class="performance-breakdown"></ul>
+              <p id="performance-mistakes" class="performance-mistakes"></p>
+            </section>
+
             <div class="panel-actions">
               <button class="button button-secondary" id="reset-button" type="button">
                 Restart level
@@ -313,6 +331,15 @@
         <li><span>09</span><p>Final Flywheel splits into upper and lower runs. Jump to switch lanes, pair opposite poles, set each bridge to its displayed value, and prepare for powerful backspin spikes and moving machinery.</p></li>
         <li><span>10</span><p>Reach the glowing flywheel to complete all five challenges. The four final bridge settings are 1.25, 1.50, 1.75, and 2.00 mm.</p></li>
       </ol>
+      <section class="score-rules" aria-label="Scoring and performance">
+        <h3>Scoring and performance</h3>
+        <ul>
+          <li>Earn 100 points per new board unit, 250 for a correct polarity link, 250 for each accurate bridge calibration, and 400 for each stable bridge crossed.</li>
+          <li>First-time level completion awards 1,000 points. Finish within the level par time for +500 speed points, or within 1.5× par for +250. A mistake-free run earns +500.</li>
+          <li>Every clear earns at least one star. Two stars require a mistake-free run and every route bridge accurately calibrated and crossed; three stars also require finishing within par. Best stars are saved per level.</li>
+          <li>A fall or a close same-polarity pair counts as a mistake. Restarting a level begins a fresh attempt.</li>
+        </ul>
+      </section>
       <button class="button button-primary dialog-done" type="button" data-close-dialog>Got it</button>
     </dialog>
 
