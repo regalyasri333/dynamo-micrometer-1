@@ -147,6 +147,38 @@
               <p class="micrometer-help">25 divisions / turn · 0.01 mm per step. Drag or use ←/→ or A/D; Shift = 5.</p>
             </section>
 
+            <section class="polarity-card" aria-labelledby="polarity-title">
+              <div class="polarity-heading">
+                <div>
+                  <p class="eyebrow">Magnetic coupler</p>
+                  <h3 id="polarity-title">Polarity blocks</h3>
+                </div>
+                <span class="polarity-indicator" aria-hidden="true">±</span>
+              </div>
+              <canvas
+                id="polarity-canvas"
+                tabindex="0"
+                aria-label="Polarity coupling rail. Drag blocks to reposition them. Focus and use left and right arrows or A and D to move the selected block."
+              >
+                Your browser does not support the HTML canvas element.
+              </canvas>
+              <p class="polarity-status" id="polarity-status" role="status" aria-live="polite">
+                Move opposite poles close together to make a magnetic link.
+              </p>
+              <div class="polarity-controls" aria-label="Polarity block controls">
+                <button class="polarity-select-button is-positive" id="select-block-a" type="button" aria-pressed="true">
+                  <span class="polarity-sign">+</span> Block A
+                </button>
+                <button class="polarity-select-button is-negative" id="select-block-b" type="button" aria-pressed="false">
+                  <span class="polarity-sign">−</span> Block B
+                </button>
+                <button class="polarity-flip-button" id="flip-polarity" type="button">
+                  Reverse selected pole
+                </button>
+              </div>
+              <p class="polarity-help">Drag blocks; focus the rail: 1/2 selects · ←/→ or A/D moves · P reverses.</p>
+            </section>
+
             <div class="stats" aria-live="polite">
               <div class="stat">
                 <span class="stat-label">Speed</span>

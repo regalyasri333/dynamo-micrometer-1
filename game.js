@@ -127,6 +127,12 @@ const micrometerContext = micrometerCanvas.getContext("2d");
 const dialPositionText = document.querySelector("#dial-position");
 const dialRevolutionsText = document.querySelector("#dial-revolutions");
 const calibrationValueText = document.querySelector("#calibration-value");
+const polarityCanvas = document.querySelector("#polarity-canvas");
+const polarityContext = polarityCanvas.getContext("2d");
+const polarityStatus = document.querySelector("#polarity-status");
+const selectBlockAButton = document.querySelector("#select-block-a");
+const selectBlockBButton = document.querySelector("#select-block-b");
+const flipPolarityButton = document.querySelector("#flip-polarity");
 const startMenu = document.querySelector("#start-menu");
 const gameScreen = document.querySelector("#game-screen");
 const levelOptions = document.querySelector("#level-options");
@@ -154,6 +160,13 @@ let dialAnimationFrame = 0;
 let draggingDial = false;
 let lastDialAngle = 0;
 let dialDragRemainder = 0;
+const polarityBlocks = [
+  { name: "Block A", polarity: 1, position: 0.28 },
+  { name: "Block B", polarity: -1, position: 0.72 },
+];
+let selectedPolarityBlock = 0;
+let draggingPolarityBlock = false;
+let polarityAnimationFrame = 0;
 
 function createLevelOptions() {
   levels.forEach((level, index) => {
@@ -206,6 +219,7 @@ function startGame(index) {
   previousFrameTime = 0;
   window.requestAnimationFrame(drawBoard);
   window.requestAnimationFrame(drawMicrometer);
+  renderPolarityScene();
   startPhysicsLoop();
   playTone(520, 0.12);
 }
@@ -439,6 +453,213 @@ function drawMicrometerDial(x, y, radius, position) {
   micrometerContext.fillStyle = "#b9fff0";
   micrometerContext.fill();
   micrometerContext.restore();
+}
+
+function getPolarityState() {
+  const distance = Math.abs(polarityBlocks[0].position - polarityBlocks[1].position);
+  const close = distance <= 0.23;
+  const opposite = polarityBlocks[0].polarity !== polarityBlocks[1].polarity;
+  return {
+    connected: close && opposite,
+    repelling: close && !opposite,
+    samePolarity: !opposite,
+  };
+}
+
+function renderPolarityScene() {
+  if (gameScreen.classList.contains("is-hidden")) return;
+  if (polarityAnimationFrame) window.cancelAnimationFrame(polarityAnimationFrame);
+  polarityAnimationFrame = 0;
+  const state = drawPolarityScene();
+  if (state.connected) polarityAnimationFrame = window.requestAnimationFrame(animatePolarityConnection);
+}
+
+function animatePolarityConnection() {
+  polarityAnimationFrame = 0;
+  if (gameScreen.classList.contains("is-hidden")) return;
+  const state = drawPolarityScene();
+  if (state.connected) polarityAnimationFrame = window.requestAnimationFrame(animatePolarityConnection);
+}
+
+function drawPolarityScene() {
+  const bounds = polarityCanvas.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) return { connected: false };
+
+  const pixelRatio = window.devicePixelRatio || 1;
+  const width = bounds.width;
+  const height = bounds.height;
+  const pixelWidth = Math.round(width * pixelRatio);
+  const pixelHeight = Math.round(height * pixelRatio);
+  if (polarityCanvas.width !== pixelWidth || polarityCanvas.height !== pixelHeight) {
+    polarityCanvas.width = pixelWidth;
+    polarityCanvas.height = pixelHeight;
+  }
+  polarityContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  polarityContext.clearRect(0, 0, width, height);
+
+  const trackX = width * 0.1;
+  const trackWidth = width * 0.8;
+  const railY = height * 0.73;
+  const blockY = height * 0.4;
+  const blockRadius = Math.min(height * 0.18, width * 0.075);
+  const blockX = polarityBlocks.map((block) => trackX + block.position * trackWidth);
+  const state = getPolarityState();
+
+  polarityContext.fillStyle = "rgb(5 15 21 / 48%)";
+  polarityContext.beginPath();
+  polarityContext.roundRect(2, 2, width - 4, height - 4, 8);
+  polarityContext.fill();
+
+  const railGradient = polarityContext.createLinearGradient(0, railY - 5, 0, railY + 6);
+  railGradient.addColorStop(0, "#c1cecb");
+  railGradient.addColorStop(0.35, "#596d76");
+  railGradient.addColorStop(1, "#263944");
+  polarityContext.fillStyle = railGradient;
+  polarityContext.beginPath();
+  polarityContext.roundRect(trackX, railY - 4, trackWidth, 9, 4);
+  polarityContext.fill();
+
+  polarityContext.strokeStyle = "rgb(175 195 196 / 34%)";
+  polarityContext.lineWidth = 1;
+  for (let mark = 0; mark <= 10; mark += 1) {
+    const markX = trackX + trackWidth * mark / 10;
+    polarityContext.beginPath();
+    polarityContext.moveTo(markX, railY + 7);
+    polarityContext.lineTo(markX, railY + (mark % 5 === 0 ? 13 : 10));
+    polarityContext.stroke();
+  }
+
+  if (state.connected) {
+    const pulse = 0.65 + Math.sin(performance.now() / 120) * 0.25;
+    const startX = blockX[0] + blockRadius * 0.88;
+    const endX = blockX[1] - blockRadius * 0.88;
+    polarityContext.save();
+    polarityContext.globalAlpha = pulse;
+    polarityContext.shadowColor = "#48f2db";
+    polarityContext.shadowBlur = 14;
+    polarityContext.beginPath();
+    polarityContext.moveTo(startX, blockY);
+    polarityContext.quadraticCurveTo((startX + endX) / 2, blockY - 15, endX, blockY);
+    const linkGradient = polarityContext.createLinearGradient(startX, blockY, endX, blockY);
+    linkGradient.addColorStop(0, "#59a9ff");
+    linkGradient.addColorStop(0.5, "#a9fff0");
+    linkGradient.addColorStop(1, "#ff6864");
+    polarityContext.strokeStyle = linkGradient;
+    polarityContext.lineWidth = 3;
+    polarityContext.stroke();
+    polarityContext.restore();
+  } else if (state.repelling) {
+    polarityContext.fillStyle = "#ff7771";
+    polarityContext.font = `800 ${Math.max(14, blockRadius * 0.9)}px system-ui, sans-serif`;
+    polarityContext.textAlign = "center";
+    polarityContext.textBaseline = "middle";
+    polarityContext.shadowColor = "#f34f55";
+    polarityContext.shadowBlur = 8;
+    polarityContext.fillText("×", (blockX[0] + blockX[1]) / 2, blockY - blockRadius - 4);
+    polarityContext.shadowBlur = 0;
+  }
+
+  polarityBlocks.forEach((block, index) => {
+    const x = blockX[index];
+    const color = block.polarity > 0 ? "#4399ff" : "#f05c58";
+    const edgeColor = block.polarity > 0 ? "#a5d7ff" : "#ffc0ad";
+    const blockWidth = blockRadius * 1.65;
+    const blockHeight = blockRadius * 1.55;
+
+    polarityContext.strokeStyle = "#536a73";
+    polarityContext.lineWidth = Math.max(2, blockRadius * 0.18);
+    polarityContext.beginPath();
+    polarityContext.moveTo(x, blockY + blockHeight * 0.45);
+    polarityContext.lineTo(x, railY - 3);
+    polarityContext.stroke();
+
+    polarityContext.shadowColor = color;
+    polarityContext.shadowBlur = index === selectedPolarityBlock ? 12 : 5;
+    const blockGradient = polarityContext.createLinearGradient(x - blockWidth / 2, blockY - blockHeight / 2, x + blockWidth / 2, blockY + blockHeight / 2);
+    blockGradient.addColorStop(0, edgeColor);
+    blockGradient.addColorStop(0.22, color);
+    blockGradient.addColorStop(1, block.polarity > 0 ? "#194d8b" : "#8c302f");
+    polarityContext.fillStyle = blockGradient;
+    polarityContext.beginPath();
+    polarityContext.roundRect(x - blockWidth / 2, blockY - blockHeight / 2, blockWidth, blockHeight, 5);
+    polarityContext.fill();
+    polarityContext.shadowBlur = 0;
+    polarityContext.strokeStyle = index === selectedPolarityBlock ? "#eaffff" : edgeColor;
+    polarityContext.lineWidth = index === selectedPolarityBlock ? 2 : 1;
+    polarityContext.stroke();
+
+    polarityContext.fillStyle = "#ffffff";
+    polarityContext.font = `850 ${Math.max(15, blockRadius * 0.95)}px system-ui, sans-serif`;
+    polarityContext.textAlign = "center";
+    polarityContext.textBaseline = "middle";
+    polarityContext.fillText(block.polarity > 0 ? "+" : "−", x, blockY);
+    polarityContext.fillStyle = "#a9bbc0";
+    polarityContext.font = `700 ${Math.max(7, blockRadius * 0.34)}px system-ui, sans-serif`;
+    polarityContext.fillText(index === 0 ? "A" : "B", x, blockY + blockHeight * 0.5 + 6);
+  });
+
+  let statusText;
+  let statusType = "idle";
+  if (state.connected) {
+    statusText = "Opposite poles paired — magnetic link active.";
+    statusType = "connected";
+  } else if (state.repelling) {
+    statusText = "Like poles repel — no stable connection.";
+    statusType = "repel";
+  } else if (state.samePolarity) {
+    statusText = "Both blocks share a pole. Reverse one to attract.";
+  } else {
+    statusText = "Move opposite poles close together to make a magnetic link.";
+  }
+  if (polarityStatus.textContent !== statusText) polarityStatus.textContent = statusText;
+  polarityStatus.dataset.state = statusType;
+  return state;
+}
+
+function updatePolarityControls() {
+  const buttons = [selectBlockAButton, selectBlockBButton];
+  polarityBlocks.forEach((block, index) => {
+    const button = buttons[index];
+    const sign = button.querySelector(".polarity-sign");
+    const label = block.polarity > 0 ? "positive" : "negative";
+    sign.textContent = block.polarity > 0 ? "+" : "−";
+    button.classList.toggle("is-positive", block.polarity > 0);
+    button.classList.toggle("is-negative", block.polarity < 0);
+    button.setAttribute("aria-label", `Select ${block.name}, ${label} polarity`);
+    button.setAttribute("aria-pressed", String(index === selectedPolarityBlock));
+  });
+}
+
+function selectPolarityBlock(index, focusCanvas) {
+  selectedPolarityBlock = index;
+  updatePolarityControls();
+  if (focusCanvas) polarityCanvas.focus({ preventScroll: true });
+  renderPolarityScene();
+}
+
+function movePolarityBlock(index, position) {
+  const otherIndex = index === 0 ? 1 : 0;
+  const minimumGap = 0.18;
+  const minimumPosition = index === 0 ? 0.06 : polarityBlocks[otherIndex].position + minimumGap;
+  const maximumPosition = index === 0 ? polarityBlocks[otherIndex].position - minimumGap : 0.94;
+  polarityBlocks[index].position = Math.max(minimumPosition, Math.min(maximumPosition, position));
+  selectedPolarityBlock = index;
+  updatePolarityControls();
+  renderPolarityScene();
+}
+
+function reverseSelectedPolarity() {
+  polarityBlocks[selectedPolarityBlock].polarity *= -1;
+  updatePolarityControls();
+  renderPolarityScene();
+  playTone(260, 0.09);
+}
+
+function polarityPositionFromPointer(event) {
+  const bounds = polarityCanvas.getBoundingClientRect();
+  const trackStart = bounds.left + bounds.width * 0.1;
+  const trackWidth = bounds.width * 0.8;
+  return Math.max(0.06, Math.min(0.94, (event.clientX - trackStart) / trackWidth));
 }
 
 function isAtGoal() {
@@ -1120,6 +1341,93 @@ micrometerCanvas.addEventListener("wheel", (event) => {
   changeDial(event.deltaY < 0 ? 1 : -1);
 }, { passive: false });
 
+selectBlockAButton.addEventListener("click", () => selectPolarityBlock(0, true));
+selectBlockBButton.addEventListener("click", () => selectPolarityBlock(1, true));
+flipPolarityButton.addEventListener("click", () => {
+  reverseSelectedPolarity();
+  polarityCanvas.focus({ preventScroll: true });
+});
+
+polarityCanvas.addEventListener("pointerdown", (event) => {
+  const bounds = polarityCanvas.getBoundingClientRect();
+  const trackStart = bounds.left + bounds.width * 0.1;
+  const trackWidth = bounds.width * 0.8;
+  const centerY = bounds.top + bounds.height * 0.4;
+  const blockRadius = Math.min(bounds.height * 0.18, bounds.width * 0.075);
+  let hitBlock = -1;
+  let nearestDistance = blockRadius * 1.5;
+
+  polarityBlocks.forEach((block, index) => {
+    const centerX = trackStart + block.position * trackWidth;
+    const distance = Math.hypot(event.clientX - centerX, event.clientY - centerY);
+    if (distance < nearestDistance) {
+      hitBlock = index;
+      nearestDistance = distance;
+    }
+  });
+
+  if (hitBlock !== -1) {
+    selectedPolarityBlock = hitBlock;
+    updatePolarityControls();
+  } else {
+    movePolarityBlock(selectedPolarityBlock, polarityPositionFromPointer(event));
+  }
+
+  draggingPolarityBlock = true;
+  polarityCanvas.setPointerCapture(event.pointerId);
+  polarityCanvas.focus({ preventScroll: true });
+  renderPolarityScene();
+  event.preventDefault();
+});
+
+polarityCanvas.addEventListener("pointermove", (event) => {
+  if (draggingPolarityBlock) {
+    movePolarityBlock(selectedPolarityBlock, polarityPositionFromPointer(event));
+  }
+});
+
+function stopPolarityBlockDrag(event) {
+  draggingPolarityBlock = false;
+  if (polarityCanvas.hasPointerCapture(event.pointerId)) {
+    polarityCanvas.releasePointerCapture(event.pointerId);
+  }
+}
+
+polarityCanvas.addEventListener("pointerup", stopPolarityBlockDrag);
+polarityCanvas.addEventListener("pointercancel", stopPolarityBlockDrag);
+
+polarityCanvas.addEventListener("keydown", (event) => {
+  if (event.code === "Digit1" || event.code === "Numpad1") {
+    event.preventDefault();
+    event.stopPropagation();
+    selectPolarityBlock(0, false);
+    return;
+  }
+  if (event.code === "Digit2" || event.code === "Numpad2") {
+    event.preventDefault();
+    event.stopPropagation();
+    selectPolarityBlock(1, false);
+    return;
+  }
+  if (event.code === "KeyP") {
+    event.preventDefault();
+    event.stopPropagation();
+    reverseSelectedPolarity();
+    return;
+  }
+
+  const direction = event.code === "ArrowRight" || event.code === "KeyD"
+    ? 1
+    : event.code === "ArrowLeft" || event.code === "KeyA"
+      ? -1
+      : 0;
+  if (direction === 0) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  movePolarityBlock(selectedPolarityBlock, polarityBlocks[selectedPolarityBlock].position + direction * (event.shiftKey ? 0.08 : 0.025));
+});
+
 canvas.addEventListener("pointerdown", () => {
   canvas.focus({ preventScroll: true });
 });
@@ -1176,7 +1484,10 @@ const resizeObserver = new ResizeObserver(drawBoard);
 resizeObserver.observe(boardFrame);
 const micrometerResizeObserver = new ResizeObserver(drawMicrometer);
 micrometerResizeObserver.observe(micrometerCanvas);
+const polarityResizeObserver = new ResizeObserver(renderPolarityScene);
+polarityResizeObserver.observe(polarityCanvas);
 createLevelOptions();
 createLevelMenuOptions();
 loadLevel(0);
 updateDialReadout();
+updatePolarityControls();
