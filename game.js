@@ -197,6 +197,13 @@ const gameStatus = document.querySelector("#game-status");
 const gameMessage = document.querySelector("#game-message");
 const resetButton = document.querySelector("#reset-button");
 const nextButton = document.querySelector("#next-button");
+const outcomeDialog = document.querySelector("#outcome-dialog");
+const outcomeEyebrow = document.querySelector("#outcome-eyebrow");
+const outcomeTitle = document.querySelector("#outcome-title");
+const outcomeMessage = document.querySelector("#outcome-message");
+const outcomeRetryButton = document.querySelector("#outcome-retry-button");
+const outcomeNextButton = document.querySelector("#outcome-next-button");
+const outcomeMenuButton = document.querySelector("#outcome-menu-button");
 const boardFrame = document.querySelector(".board-frame");
 const micrometerCanvas = document.querySelector("#micrometer-canvas");
 const micrometerContext = micrometerCanvas.getContext("2d");
@@ -243,6 +250,8 @@ const hudBridgeValue = document.querySelector("#hud-bridge-value");
 const hudBridgeTarget = document.querySelector("#hud-bridge-target");
 const hudMarble = document.querySelector("#hud-marble");
 const hudMarbleValue = document.querySelector("#hud-marble-value");
+const hudLives = document.querySelector("#hud-lives");
+const hudLivesValue = document.querySelector("#hud-lives-value");
 const hudPolarity = document.querySelector("#hud-polarity");
 const hudPolarityA = document.querySelector("#hud-polarity-a");
 const hudPolarityB = document.querySelector("#hud-polarity-b");
@@ -266,9 +275,12 @@ const scoringRules = {
   extendedParMultiplier: 1.5,
 };
 
+const maximumLives = 3;
 let currentLevelIndex = 0;
 let marble;
 let gameFinished = false;
+let gameOver = false;
+let lives = maximumLives;
 let victoryStartedAt = 0;
 let boardLayout;
 let animationFrame = 0;
@@ -629,6 +641,8 @@ function loadLevel(index) {
   levelCompletionResult = null;
   performanceCard.hidden = true;
   gameFinished = false;
+  gameOver = false;
+  lives = maximumLives;
   victoryStartedAt = 0;
   elapsedGameTime = 0;
   if (level.tutorial) {
@@ -681,6 +695,7 @@ function loadLevel(index) {
 
 function startGame(index) {
   if (getLevelProgressState(index) === "locked") return;
+  if (outcomeDialog.open) outcomeDialog.close();
   loadLevel(index);
   startMenu.classList.add("is-hidden");
   gameScreen.classList.remove("is-hidden");
@@ -697,6 +712,57 @@ function startGame(index) {
 function showDialog(dialog) {
   dialog.showModal();
   playTone(420, 0.07);
+}
+
+function showOutcomeDialog(outcome) {
+  const isVictory = outcome === "victory";
+  const level = levels[currentLevelIndex];
+  outcomeDialog.dataset.outcome = outcome;
+
+  if (isVictory) {
+    const result = levelCompletionResult.result;
+    outcomeEyebrow.textContent = level.finalChallenge ? "All five challenges complete" : "Flywheel powered";
+    outcomeTitle.textContent = level.finalChallenge ? "Victory!" : "Level complete!";
+    outcomeMessage.textContent = `You earned ${formatStars(result.stars)} and scored ${result.runScore.toLocaleString("en-US")} points.`;
+    if (!levelCompletionResult.progressSaved) {
+      outcomeMessage.textContent += " Progress could not be saved in this browser.";
+    }
+  } else {
+    outcomeEyebrow.textContent = "The marble ran out of lives";
+    outcomeTitle.textContent = "Game over";
+    outcomeMessage.textContent = `You used all ${maximumLives} lives in Level ${currentLevelIndex + 1}. Retry for a fresh attempt, or return to the main menu.`;
+  }
+
+  const hasNextLevel = isVictory && currentLevelIndex < levels.length - 1;
+  outcomeNextButton.hidden = !hasNextLevel;
+  outcomeNextButton.disabled = !hasNextLevel
+    || getLevelProgressState(currentLevelIndex + 1) === "locked";
+  heldKeys.clear();
+  if (!outcomeDialog.open) showDialog(outcomeDialog);
+}
+
+function restartCurrentLevel() {
+  if (outcomeDialog.open) outcomeDialog.close();
+  window.cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  heldKeys.clear();
+  previousFrameTime = 0;
+  loadLevel(currentLevelIndex);
+  canvas.focus({ preventScroll: true });
+  startPhysicsLoop();
+  playTone(300, 0.1);
+}
+
+function returnToMenu() {
+  window.cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  previousFrameTime = 0;
+  heldKeys.clear();
+  if (outcomeDialog.open) outcomeDialog.close();
+  gameScreen.classList.add("is-hidden");
+  startMenu.classList.remove("is-hidden");
+  document.querySelector("#play-button").focus({ preventScroll: true });
+  playTone(320, 0.08);
 }
 
 function playTone(frequency, duration, waveform = "sine", volumeScale = 1) {
@@ -756,8 +822,8 @@ function playBridgeActivationSound() {
 
 function updatePanel() {
   speedValue.textContent = Math.abs(marble.velocityX).toFixed(1);
-  gameStatus.textContent = gameFinished ? "Complete" : "In play";
-  nextButton.disabled = !gameFinished || currentLevelIndex === levels.length - 1;
+  gameStatus.textContent = gameOver ? "Game over" : gameFinished ? "Complete" : "In play";
+  nextButton.disabled = !gameFinished || gameOver || currentLevelIndex === levels.length - 1;
   updateBridgeStatus();
   updateHud();
   updateTutorial();
@@ -781,6 +847,13 @@ function updateHud() {
   const starsText = formatStars(bestStars);
   if (hudStars.textContent !== starsText) hudStars.textContent = starsText;
   updateHudAttribute(hudStars, "aria-label", `${bestStars} of 3 best stars`);
+  const livesText = `${lives} / ${maximumLives}`;
+  if (hudLivesValue.textContent !== livesText) hudLivesValue.textContent = livesText;
+  updateHudAttribute(
+    hudLives,
+    "data-state",
+    gameOver ? "unstable" : lives === 1 ? "warning" : "stable",
+  );
 
   const totalSeconds = Math.floor(elapsedGameTime);
   const timerText = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
@@ -838,20 +911,24 @@ function updateHud() {
     updateHudAttribute(hudBridge, "data-state", bridgeTargets.length > 0 ? "stable" : "inactive");
   }
 
-  const marbleStatus = gameFinished
-    ? "COMPLETE"
-    : !marble.onGround
-      ? "AIRBORNE"
-      : Math.abs(marble.velocityX) > 0.12
-        ? "ROLLING"
-        : "RESTING";
-  const marbleState = gameFinished
-    ? "complete"
-    : !marble.onGround
-      ? "airborne"
-      : Math.abs(marble.velocityX) > 0.12
-        ? "moving"
-        : "resting";
+  const marbleStatus = gameOver
+    ? "GAME OVER"
+    : gameFinished
+      ? "COMPLETE"
+      : !marble.onGround
+        ? "AIRBORNE"
+        : Math.abs(marble.velocityX) > 0.12
+          ? "ROLLING"
+          : "RESTING";
+  const marbleState = gameOver
+    ? "unstable"
+    : gameFinished
+      ? "complete"
+      : !marble.onGround
+        ? "airborne"
+        : Math.abs(marble.velocityX) > 0.12
+          ? "moving"
+          : "resting";
   if (hudMarbleValue.textContent !== marbleStatus) hudMarbleValue.textContent = marbleStatus;
   updateHudAttribute(hudMarble, "data-state", marbleState);
 
@@ -1316,7 +1393,15 @@ function updateTutorial() {
   const bridgeState = getBridgeState(level);
   const crossedBridge = bridgeState.stable && marble.x >= level.bridge.x2 + marble.radius;
   let step;
-  if (gameFinished) {
+  if (gameOver) {
+    step = {
+      count: "GAME OVER",
+      title: "Out of lives",
+      instruction: "The marble fell into the channel too many times. Retry the level to make another attempt.",
+      hint: "You start each attempt with three lives.",
+      message: "No lives remain. Retry or return to the main menu.",
+    };
+  } else if (gameFinished) {
     step = {
       count: "COMPLETE",
       title: "Tutorial complete!",
@@ -2084,13 +2169,14 @@ function drawMarble() {
 }
 
 function startPhysicsLoop() {
-  if (animationFrame || gameFinished || gameScreen.classList.contains("is-hidden")) return;
+  if (animationFrame || gameFinished || gameOver || gameScreen.classList.contains("is-hidden")) return;
   animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
 }
 
 function updatePhysicsFrame(timestamp) {
   animationFrame = 0;
   if (gameScreen.classList.contains("is-hidden")
+    || gameOver
     || (gameFinished && !levels[currentLevelIndex].finalChallenge)) return;
 
   const deltaTime = previousFrameTime
@@ -2100,7 +2186,9 @@ function updatePhysicsFrame(timestamp) {
   if (deltaTime > 0 && !gameFinished) updatePhysics(deltaTime);
   drawBoard();
   updatePanel();
-  animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
+  if (!gameOver && (!gameFinished || levels[currentLevelIndex].finalChallenge)) {
+    animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
+  }
 }
 
 function updatePhysics(deltaTime) {
@@ -2147,8 +2235,15 @@ function updatePhysics(deltaTime) {
 
     if (marble.y - marble.radius > level.height + 0.5) {
       recordMistake();
-      resetMarble();
-      gameMessage.textContent = "The marble fell into the channel and was returned to the start.";
+      lives -= 1;
+      if (lives === 0) {
+        gameOver = true;
+        gameMessage.textContent = "No lives remain. Retry the level or return to the main menu.";
+        showOutcomeDialog("game-over");
+      } else {
+        resetMarble();
+        gameMessage.textContent = `The marble fell into the channel. ${lives} ${lives === 1 ? "life" : "lives"} remain.`;
+      }
       playTone(190, 0.16);
       return;
     }
@@ -2168,6 +2263,7 @@ function updatePhysics(deltaTime) {
           ? "Flywheel powered! Level complete."
           : "Level complete, but progress could not be saved.";
       }
+      showOutcomeDialog("victory");
       playTone(740, 0.22);
       return;
     }
@@ -2496,15 +2592,13 @@ document.querySelector("#instructions-button").addEventListener("click", () => s
 document.querySelector("#sound-settings-button").addEventListener("click", () => showDialog(soundDialog));
 document.querySelector("#exit-button").addEventListener("click", () => showDialog(exitDialog));
 
-document.querySelector("#return-menu-button").addEventListener("click", () => {
-  window.cancelAnimationFrame(animationFrame);
-  animationFrame = 0;
-  previousFrameTime = 0;
-  heldKeys.clear();
-  gameScreen.classList.add("is-hidden");
-  startMenu.classList.remove("is-hidden");
-  playTone(320, 0.08);
+document.querySelector("#return-menu-button").addEventListener("click", returnToMenu);
+outcomeRetryButton.addEventListener("click", restartCurrentLevel);
+outcomeNextButton.addEventListener("click", () => {
+  if (!gameFinished || gameOver || currentLevelIndex >= levels.length - 1) return;
+  startGame(currentLevelIndex + 1);
 });
+outcomeMenuButton.addEventListener("click", returnToMenu);
 
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => {
@@ -2514,9 +2608,10 @@ document.querySelectorAll("[data-close-dialog]").forEach((button) => {
 
 document.querySelectorAll("dialog").forEach((dialog) => {
   dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog && dialog !== outcomeDialog) dialog.close();
   });
 });
+outcomeDialog.addEventListener("cancel", (event) => event.preventDefault());
 
 soundToggle.addEventListener("change", () => {
   soundsEnabled = soundToggle.checked;
@@ -2682,7 +2777,7 @@ canvas.addEventListener("pointerdown", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (gameScreen.classList.contains("is-hidden") || gameFinished) return;
+  if (gameScreen.classList.contains("is-hidden") || gameFinished || gameOver) return;
   if (event.target instanceof HTMLElement && ["INPUT", "SELECT"].includes(event.target.tagName)) return;
 
   const controlKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyA", "KeyD"];
@@ -2731,19 +2826,11 @@ levelSelect.addEventListener("change", () => {
   startPhysicsLoop();
 });
 
-resetButton.addEventListener("click", () => {
-  loadLevel(currentLevelIndex);
-  previousFrameTime = 0;
-  startPhysicsLoop();
-  playTone(300, 0.1);
-});
+resetButton.addEventListener("click", restartCurrentLevel);
 
 nextButton.addEventListener("click", () => {
-  if (currentLevelIndex < levels.length - 1 && isAtGoal()) {
-    loadLevel(currentLevelIndex + 1);
-    previousFrameTime = 0;
-    startPhysicsLoop();
-    playTone(620, 0.12);
+  if (gameFinished && !gameOver && currentLevelIndex < levels.length - 1) {
+    startGame(currentLevelIndex + 1);
   }
 });
 

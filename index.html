@@ -133,6 +133,10 @@
               <span>Marble status</span>
               <strong id="hud-marble-value">RESTING</strong>
             </div>
+            <div class="hud-metric" id="hud-lives" data-state="stable">
+              <span>Lives</span>
+              <strong id="hud-lives-value">3 / 3</strong>
+            </div>
             <div class="hud-metric hud-polarity" id="hud-polarity" data-state="unpaired">
               <span>Polarity</span>
               <div class="hud-polarity-values">
@@ -330,6 +334,7 @@
         <li><span>08</span><p>High pressure pushes the marble forward and temporarily destabilizes every bridge. Watch the pressure indicator and use the low-pressure window for each adjustment.</p></li>
         <li><span>09</span><p>Final Flywheel splits into upper and lower runs. Jump to switch lanes, pair opposite poles, set each bridge to its displayed value, and prepare for powerful backspin spikes and moving machinery.</p></li>
         <li><span>10</span><p>Reach the glowing flywheel to complete all five challenges. The four final bridge settings are 1.25, 1.50, 1.75, and 2.00 mm.</p></li>
+        <li><span>11</span><p>Each level starts with three lives. Falling into the channel costs one; lose all three and the level ends. Reach the flywheel to win.</p></li>
       </ol>
       <section class="score-rules" aria-label="Scoring and performance">
         <h3>Scoring and performance</h3>
@@ -341,6 +346,17 @@
         </ul>
       </section>
       <button class="button button-primary dialog-done" type="button" data-close-dialog>Got it</button>
+    </dialog>
+
+    <dialog class="game-dialog outcome-dialog" id="outcome-dialog" aria-labelledby="outcome-title" aria-describedby="outcome-message">
+      <p class="eyebrow" id="outcome-eyebrow">Challenge result</p>
+      <h2 id="outcome-title">Level complete</h2>
+      <p class="outcome-message" id="outcome-message"></p>
+      <div class="outcome-actions">
+        <button class="button button-secondary" id="outcome-retry-button" type="button">Retry level</button>
+        <button class="button button-primary" id="outcome-next-button" type="button">Next level</button>
+        <button class="button button-secondary" id="outcome-menu-button" type="button">Main menu</button>
+      </div>
     </dialog>
 
     <dialog class="game-dialog" id="sound-dialog" aria-labelledby="sound-dialog-title">

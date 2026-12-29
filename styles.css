@@ -444,7 +444,7 @@ select {
 
 .hud-metrics {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 0.55rem;
 }
 
@@ -477,8 +477,8 @@ select {
   white-space: nowrap;
 }
 
-.hud-star-display {
-  color: #ffd078 !important;
+.hud-metric > strong.hud-star-display {
+  color: #ffd078;
   letter-spacing: 0.08em;
 }
 
@@ -1478,6 +1478,52 @@ footer {
     #172630;
   box-shadow: 0 2rem 5rem rgb(0 0 0 / 55%);
   color: #eaf1f7;
+}
+
+.outcome-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  border-color: rgb(85 214 190 / 75%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(52 183 166 / 18%), transparent 20rem),
+    #172630;
+  text-align: center;
+}
+
+.outcome-dialog[data-outcome="game-over"] {
+  border-color: rgb(255 122 104 / 75%);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(199 73 66 / 20%), transparent 20rem),
+    #172630;
+}
+
+.outcome-dialog > .eyebrow {
+  margin-bottom: 0.4rem;
+}
+
+.outcome-dialog h2 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+}
+
+.outcome-message {
+  max-width: 32rem;
+  margin: 0 auto 1.4rem;
+  color: #c1d0d5;
+  line-height: 1.55;
+}
+
+.outcome-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.65rem;
+}
+
+.outcome-actions .button {
+  min-height: 3rem;
+}
+
+.outcome-actions .button[hidden] {
+  display: none;
 }
 
 .game-dialog::backdrop {
