@@ -24,8 +24,8 @@
             <p class="eyebrow">A turn-based strategy puzzle</p>
             <h1 id="menu-title">Flywheel<br /><span>Coil</span> Challenge</h1>
             <p class="menu-description">
-              Restore power to the station. Route the coil through a maze of
-              turbine halls, steel walkways, and dangerous gaps.
+              Guide the marble through turbine halls, steel walkways, and
+              dangerous gaps to bring the flywheel back online.
             </p>
 
             <nav class="menu-actions" aria-label="Main menu">
@@ -101,7 +101,8 @@
           <div class="board-frame">
             <canvas
               id="game-canvas"
-              aria-label="Game board. Click an adjacent tile to move the coil."
+              tabindex="0"
+              aria-label="Hydroelectric turbine platform game. Use arrow keys or A and D to roll, and Up or Space to jump."
             >
               Your browser does not support the HTML canvas element.
             </canvas>
@@ -113,14 +114,14 @@
               <h3>Route the energy</h3>
             </div>
             <p class="instructions">
-              Guide the blue coil to the green flywheel. Move one tile at a time,
-              avoid the red barriers, and reach the goal before your turns run out.
+              Roll with ←/→ or A/D. Use ↓ to brake and ↑ or Space to jump;
+              build momentum on slopes and reach the flywheel.
             </p>
 
             <div class="stats" aria-live="polite">
               <div class="stat">
-                <span class="stat-label">Turns left</span>
-                <strong id="turns-left">0</strong>
+                <span class="stat-label">Speed</span>
+                <strong id="speed-value">0.0</strong>
               </div>
               <div class="stat">
                 <span class="stat-label">Status</span>
@@ -129,7 +130,7 @@
             </div>
 
             <p class="message" id="game-message" aria-live="polite">
-              Select an adjacent tile to move.
+              Use ←/→ or A/D to roll. Press ↑ or Space to jump.
             </p>
 
             <div class="panel-actions">
@@ -142,7 +143,7 @@
             </div>
 
             <div class="legend" aria-label="Board legend">
-              <span><i class="legend-dot coil-dot"></i>Coil</span>
+              <span><i class="legend-dot coil-dot"></i>Marble</span>
               <span><i class="legend-dot wall-dot"></i>Barrier</span>
               <span><i class="legend-dot goal-dot"></i>Flywheel</span>
             </div>
@@ -172,9 +173,9 @@
         <button class="dialog-close" type="button" data-close-dialog aria-label="Close dialog">×</button>
       </div>
       <ol class="instruction-list">
-        <li><span>01</span><p>Click a tile next to the blue coil to move one step.</p></li>
-        <li><span>02</span><p>Find a safe route around the steel barriers.</p></li>
-        <li><span>03</span><p>Reach the glowing flywheel before your turns run out.</p></li>
+        <li><span>01</span><p>Roll with ←/→ or A/D. Hold a direction to build speed.</p></li>
+        <li><span>02</span><p>Press ↑ or Space to jump; use ↓ to brake before a gap.</p></li>
+        <li><span>03</span><p>Use slopes and momentum to reach the glowing flywheel.</p></li>
       </ol>
       <button class="button button-primary dialog-done" type="button" data-close-dialog>Got it</button>
     </dialog>

@@ -579,7 +579,8 @@ canvas {
 }
 
 .button:focus-visible,
-select:focus-visible {
+select:focus-visible,
+canvas:focus-visible {
   outline: 3px solid rgb(85 214 190 / 50%);
   outline-offset: 2px;
 }

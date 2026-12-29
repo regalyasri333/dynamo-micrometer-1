@@ -5,55 +5,109 @@ const levels = [
     name: "First Spin",
     width: 8,
     height: 6,
-    start: { x: 0, y: 2 },
-    goal: { x: 7, y: 2 },
-    maxTurns: 13,
-    walls: [{ x: 3, y: 1 }, { x: 3, y: 2 }, { x: 3, y: 3 }],
+    start: { x: 0.8 },
+    goal: { x: 7.15, radius: 0.46 },
+    acceleration: 15,
+    maxSpeed: 4.5,
+    gravity: 17,
+    jumpSpeed: 7.2,
+    platforms: [
+      { x1: 0.25, y1: 4.9, x2: 2.8, y2: 4.9 },
+      { x1: 2.8, y1: 4.9, x2: 4.2, y2: 4.25 },
+      { x1: 4.2, y1: 4.25, x2: 7.75, y2: 4.25 },
+    ],
+    obstacles: [
+      { x: 2, width: 0.42, height: 0.62 },
+      { x: 5.55, width: 0.46, height: 0.72 },
+    ],
   },
   {
     name: "Switchback",
     width: 8,
     height: 6,
-    start: { x: 0, y: 0 },
-    goal: { x: 7, y: 5 },
-    maxTurns: 14,
-    walls: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }],
+    start: { x: 0.7 },
+    goal: { x: 7.2, radius: 0.46 },
+    acceleration: 15,
+    maxSpeed: 4.8,
+    gravity: 17,
+    jumpSpeed: 7.4,
+    platforms: [
+      { x1: 0.25, y1: 4.9, x2: 2.35, y2: 4.9 },
+      { x1: 3.15, y1: 4.5, x2: 5.05, y2: 4.5 },
+      { x1: 5.8, y1: 4.9, x2: 7.75, y2: 4.9 },
+    ],
+    obstacles: [
+      { x: 1.65, width: 0.4, height: 0.58 },
+      { x: 4.1, width: 0.45, height: 0.7 },
+    ],
   },
   {
     name: "Narrow Passage",
     width: 9,
     height: 6,
-    start: { x: 0, y: 5 },
-    goal: { x: 8, y: 0 },
-    maxTurns: 15,
-    walls: [
-      { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 3, y: 3 }, { x: 4, y: 3 },
-      { x: 5, y: 1 }, { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 },
+    start: { x: 0.7 },
+    goal: { x: 8.15, radius: 0.46 },
+    acceleration: 15,
+    maxSpeed: 4.8,
+    gravity: 17,
+    jumpSpeed: 7.4,
+    platforms: [
+      { x1: 0.25, y1: 4.9, x2: 2.15, y2: 4.9 },
+      { x1: 2.15, y1: 4.9, x2: 3.5, y2: 3.9 },
+      { x1: 3.5, y1: 3.9, x2: 5.05, y2: 3.9 },
+      { x1: 5.8, y1: 4.35, x2: 7, y2: 4.7 },
+      { x1: 7, y1: 4.7, x2: 8.75, y2: 4.7 },
+    ],
+    obstacles: [
+      { x: 1.45, width: 0.42, height: 0.56 },
+      { x: 4.1, width: 0.45, height: 0.68 },
     ],
   },
   {
     name: "Twin Barriers",
     width: 9,
     height: 7,
-    start: { x: 0, y: 3 },
-    goal: { x: 8, y: 3 },
-    maxTurns: 17,
-    walls: [
-      { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 3 }, { x: 2, y: 4 }, { x: 2, y: 5 },
-      { x: 6, y: 0 }, { x: 6, y: 1 }, { x: 6, y: 2 }, { x: 6, y: 4 }, { x: 6, y: 5 }, { x: 6, y: 6 },
+    start: { x: 0.7 },
+    goal: { x: 8.15, radius: 0.46 },
+    acceleration: 16,
+    maxSpeed: 5,
+    gravity: 17,
+    jumpSpeed: 7.6,
+    platforms: [
+      { x1: 0.25, y1: 5.8, x2: 1.9, y2: 5.8 },
+      { x1: 1.9, y1: 5.8, x2: 3.1, y2: 4.55 },
+      { x1: 3.1, y1: 4.55, x2: 4.3, y2: 4.55 },
+      { x1: 5, y1: 4.55, x2: 6.35, y2: 5.35 },
+      { x1: 6.35, y1: 5.35, x2: 8.75, y2: 5.35 },
+    ],
+    obstacles: [
+      { x: 3.65, width: 0.42, height: 0.65 },
+      { x: 7.2, width: 0.48, height: 0.72 },
     ],
   },
   {
     name: "Final Flywheel",
     width: 10,
     height: 7,
-    start: { x: 0, y: 6 },
-    goal: { x: 9, y: 0 },
-    maxTurns: 19,
-    walls: [
-      { x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 4 }, { x: 2, y: 5 },
-      { x: 5, y: 1 }, { x: 5, y: 2 }, { x: 5, y: 3 }, { x: 5, y: 4 }, { x: 5, y: 5 },
-      { x: 8, y: 2 }, { x: 8, y: 3 }, { x: 8, y: 4 }, { x: 8, y: 5 },
+    start: { x: 0.7 },
+    goal: { x: 9.15, radius: 0.48 },
+    acceleration: 16,
+    maxSpeed: 5.2,
+    gravity: 17,
+    jumpSpeed: 7.8,
+    platforms: [
+      { x1: 0.25, y1: 5.8, x2: 2.2, y2: 5.8 },
+      { x1: 2.2, y1: 5.8, x2: 3.4, y2: 4.65 },
+      { x1: 3.4, y1: 4.65, x2: 4.9, y2: 4.65 },
+      { x1: 5.55, y1: 4.65, x2: 6.6, y2: 5.35 },
+      { x1: 6.6, y1: 5.35, x2: 7.5, y2: 5.35 },
+      { x1: 7.85, y1: 5.2, x2: 8.55, y2: 4.75 },
+      { x1: 8.55, y1: 4.75, x2: 9.75, y2: 4.75 },
+    ],
+    obstacles: [
+      { x: 1.55, width: 0.45, height: 0.64 },
+      { x: 4.05, width: 0.45, height: 0.68 },
+      { x: 8.75, width: 0.42, height: 0.6 },
     ],
   },
 ];
@@ -62,7 +116,7 @@ const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const levelSelect = document.querySelector("#level-select");
 const levelName = document.querySelector("#level-name");
-const turnsLeft = document.querySelector("#turns-left");
+const speedValue = document.querySelector("#speed-value");
 const gameStatus = document.querySelector("#game-status");
 const gameMessage = document.querySelector("#game-message");
 const resetButton = document.querySelector("#reset-button");
@@ -80,10 +134,12 @@ const soundVolume = document.querySelector("#sound-volume");
 const volumeValue = document.querySelector("#volume-value");
 
 let currentLevelIndex = 0;
-let playerPosition;
-let turnsUsed = 0;
+let marble;
 let gameFinished = false;
 let boardLayout;
+let animationFrame = 0;
+let previousFrameTime = 0;
+const heldKeys = new Set();
 let soundsEnabled = true;
 let effectsVolume = 0.35;
 let audioContext;
@@ -120,12 +176,11 @@ function createLevelMenuOptions() {
 
 function loadLevel(index) {
   currentLevelIndex = index;
-  playerPosition = { ...levels[index].start };
-  turnsUsed = 0;
   gameFinished = false;
+  resetMarble();
   levelSelect.value = String(index);
   levelName.textContent = `Level ${index + 1} · ${levels[index].name}`;
-  gameMessage.textContent = "Select an adjacent tile to move.";
+  gameMessage.textContent = "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
   nextButton.disabled = true;
   updatePanel();
   if (!gameScreen.classList.contains("is-hidden")) drawBoard();
@@ -136,7 +191,10 @@ function startGame(index) {
   startMenu.classList.add("is-hidden");
   gameScreen.classList.remove("is-hidden");
   levelDialog.close();
+  canvas.focus({ preventScroll: true });
+  previousFrameTime = 0;
   window.requestAnimationFrame(drawBoard);
+  startPhysicsLoop();
   playTone(520, 0.12);
 }
 
@@ -171,52 +229,78 @@ function playTone(frequency, duration) {
 }
 
 function updatePanel() {
-  const level = levels[currentLevelIndex];
-  turnsLeft.textContent = String(Math.max(0, level.maxTurns - turnsUsed));
-  gameStatus.textContent = gameFinished
-    ? (isAtGoal() ? "Complete" : "Out of turns")
-    : "In play";
-  nextButton.disabled = !isAtGoal() || currentLevelIndex === levels.length - 1;
+  speedValue.textContent = Math.abs(marble.velocityX).toFixed(1);
+  gameStatus.textContent = gameFinished ? "Complete" : "In play";
+  nextButton.disabled = !gameFinished || currentLevelIndex === levels.length - 1;
 }
 
 function isAtGoal() {
-  const goal = levels[currentLevelIndex].goal;
-  return playerPosition.x === goal.x && playerPosition.y === goal.y;
+  const level = levels[currentLevelIndex];
+  const goalSurface = getSurfaceY(level, level.goal.x);
+  if (goalSurface === null) return false;
+  return Math.abs(marble.x - level.goal.x) <= level.goal.radius
+    && Math.abs(marble.y + marble.radius - goalSurface) <= level.goal.radius;
 }
 
-function hasWallAt(x, y, level) {
-  return level.walls.some((wall) => wall.x === x && wall.y === y);
+function resetMarble() {
+  const level = levels[currentLevelIndex];
+  const radius = 0.28;
+  const surfaceY = getSurfaceY(level, level.start.x);
+  marble = {
+    x: level.start.x,
+    y: surfaceY === null ? level.height - radius - 0.2 : surfaceY - radius - 0.02,
+    velocityX: 0,
+    velocityY: 0,
+    radius,
+    rotation: 0,
+    onGround: surfaceY !== null,
+  };
+}
+
+function getSurfaceY(level, x) {
+  for (const platform of level.platforms) {
+    if (x < platform.x1 || x > platform.x2) continue;
+    const progress = (x - platform.x1) / (platform.x2 - platform.x1);
+    return platform.y1 + (platform.y2 - platform.y1) * progress;
+  }
+  return null;
 }
 
 function drawBoard() {
+  if (gameScreen.classList.contains("is-hidden")) return;
   const level = levels[currentLevelIndex];
   const bounds = canvas.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) return;
   const pixelRatio = window.devicePixelRatio || 1;
   const width = Math.max(1, bounds.width);
   const height = Math.max(1, bounds.height);
 
-  canvas.width = Math.round(width * pixelRatio);
-  canvas.height = Math.round(height * pixelRatio);
+  const pixelWidth = Math.round(width * pixelRatio);
+  const pixelHeight = Math.round(height * pixelRatio);
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+  }
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, width, height);
 
   drawEnvironment(width, height);
 
-  const padding = Math.min(18, width * 0.04, height * 0.04);
-  const tileSize = Math.min(
-    (width * 0.76 - padding * 2) / level.width,
-    (height * 0.84 - padding * 2) / level.height,
+  const padding = Math.min(16, width * 0.035, height * 0.035);
+  const unit = Math.min(
+    (width * 0.78 - padding * 2) / level.width,
+    (height * 0.82 - padding * 2) / level.height,
   );
-  const boardWidth = tileSize * level.width;
-  const boardHeight = tileSize * level.height;
+  const boardWidth = unit * level.width;
+  const boardHeight = unit * level.height;
   const left = (width - boardWidth) / 2;
   const top = (height - boardHeight) / 2;
-  boardLayout = { left, top, tileSize };
+  boardLayout = { left, top, unit };
 
-  drawTurbine(left / 2, height * 0.53, Math.min(left * 0.34, height * 0.09), true);
-  drawTurbine(width - (left / 2), height * 0.53, Math.min(left * 0.34, height * 0.09), false);
+  drawTurbine(left / 2, height * 0.53, Math.min(left * 0.3, height * 0.07), true);
+  drawTurbine(width - left / 2, height * 0.53, Math.min(left * 0.3, height * 0.07), false);
 
-  const framePadding = Math.max(7, tileSize * 0.14);
+  const framePadding = Math.max(7, unit * 0.14);
   const frameX = left - framePadding;
   const frameY = top - framePadding;
   const frameWidth = boardWidth + framePadding * 2;
@@ -235,37 +319,298 @@ function drawBoard() {
   context.shadowColor = "transparent";
   context.shadowBlur = 0;
   context.shadowOffsetY = 0;
-  context.lineWidth = 2;
   context.strokeStyle = "#82919a";
+  context.lineWidth = 2;
   context.stroke();
 
-  drawBolts(frameX, frameY, frameWidth, frameHeight, Math.max(3, tileSize * 0.045));
+  context.save();
+  roundedRect(left, top, boardWidth, boardHeight, 5);
+  context.clip();
+  const stageGradient = context.createLinearGradient(left, top, left, top + boardHeight);
+  stageGradient.addColorStop(0, "rgb(17 33 43 / 78%)");
+  stageGradient.addColorStop(1, "rgb(8 22 30 / 88%)");
+  context.fillStyle = stageGradient;
+  context.fillRect(left, top, boardWidth, boardHeight);
+  context.strokeStyle = "rgb(139 170 178 / 12%)";
+  context.lineWidth = 1;
+  for (let x = 0; x <= level.width; x += 1) {
+    context.beginPath();
+    context.moveTo(left + x * unit, top);
+    context.lineTo(left + x * unit, top + boardHeight);
+    context.stroke();
+  }
+  for (let y = 0; y <= level.height; y += 1) {
+    context.beginPath();
+    context.moveTo(left, top + y * unit);
+    context.lineTo(left + boardWidth, top + y * unit);
+    context.stroke();
+  }
+  context.restore();
 
-  for (let y = 0; y < level.height; y += 1) {
-    for (let x = 0; x < level.width; x += 1) {
-      const gap = Math.max(2, tileSize * 0.055);
-      const tileX = left + x * tileSize + gap / 2;
-      const tileY = top + y * tileSize + gap / 2;
-      const plateSize = tileSize - gap;
-      drawMetalTile(tileX, tileY, plateSize, (x + y) % 2 === 0);
+  for (const platform of level.platforms) drawPlatform(platform);
+  for (const obstacle of level.obstacles) drawObstacle(obstacle, level);
 
-      if (hasWallAt(x, y, level)) {
-        drawBarrier(tileX, tileY, plateSize);
-      }
-    }
+  const goalSurface = getSurfaceY(level, level.goal.x);
+  if (goalSurface !== null) {
+    drawTurbine(
+      left + level.goal.x * unit,
+      top + (goalSurface - 0.4) * unit,
+      unit * 0.36,
+      true,
+    );
+  }
+  drawMarble();
+  drawBolts(frameX, frameY, frameWidth, frameHeight, Math.max(3, unit * 0.045));
+}
+
+function drawPlatform(platform) {
+  const { left, top, unit } = boardLayout;
+  const x1 = left + platform.x1 * unit;
+  const y1 = top + platform.y1 * unit;
+  const x2 = left + platform.x2 * unit;
+  const y2 = top + platform.y2 * unit;
+  const lineX = x2 - x1;
+  const lineY = y2 - y1;
+  const length = Math.hypot(lineX, lineY);
+  const downX = -lineY / length;
+  const downY = lineX / length;
+  const thickness = unit * 0.18;
+
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.lineTo(x2 + downX * thickness, y2 + downY * thickness);
+  context.lineTo(x1 + downX * thickness, y1 + downY * thickness);
+  context.closePath();
+  const metalGradient = context.createLinearGradient(x1, y1, x1, y1 + thickness);
+  metalGradient.addColorStop(0, "#82939a");
+  metalGradient.addColorStop(0.18, "#445964");
+  metalGradient.addColorStop(1, "#1c2d37");
+  context.fillStyle = metalGradient;
+  context.fill();
+  context.strokeStyle = "#a9b5b8";
+  context.lineWidth = Math.max(1.5, unit * 0.035);
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.strokeStyle = "#d1d9d7";
+  context.lineWidth = Math.max(2, unit * 0.055);
+  context.stroke();
+}
+
+function drawObstacle(obstacle, level) {
+  const surfaceY = getSurfaceY(level, obstacle.x + obstacle.width / 2);
+  if (surfaceY === null) return;
+
+  const { left, top, unit } = boardLayout;
+  const x = left + obstacle.x * unit;
+  const y = top + (surfaceY - obstacle.height) * unit;
+  const width = obstacle.width * unit;
+  const height = obstacle.height * unit;
+  const obstacleGradient = context.createLinearGradient(x, y, x + width, y + height);
+  obstacleGradient.addColorStop(0, "#cf995d");
+  obstacleGradient.addColorStop(0.2, "#5e6060");
+  obstacleGradient.addColorStop(1, "#293944");
+  context.fillStyle = obstacleGradient;
+  roundedRect(x, y, width, height, Math.max(3, unit * 0.06));
+  context.fill();
+  context.strokeStyle = "#d5a56a";
+  context.lineWidth = Math.max(1.5, unit * 0.035);
+  context.stroke();
+
+  context.fillStyle = "rgb(12 25 33 / 80%)";
+  roundedRect(x + width * 0.15, y + height * 0.35, width * 0.7, height * 0.22, 3);
+  context.fill();
+  context.fillStyle = "#e0ab67";
+  context.fillRect(x + width * 0.2, y + height * 0.42, width * 0.6, Math.max(2, unit * 0.035));
+  drawBolts(x, y, width, height, Math.max(1.5, unit * 0.035));
+}
+
+function drawMarble() {
+  if (!marble) return;
+  const { left, top, unit } = boardLayout;
+  const x = left + marble.x * unit;
+  const y = top + marble.y * unit;
+  const radius = marble.radius * unit;
+
+  context.save();
+  context.translate(x, y);
+  context.rotate(marble.rotation);
+  context.shadowColor = "#62caff";
+  context.shadowBlur = radius * 0.9;
+  const marbleGradient = context.createRadialGradient(-radius * 0.35, -radius * 0.4, radius * 0.08, 0, 0, radius);
+  marbleGradient.addColorStop(0, "#e5fbff");
+  marbleGradient.addColorStop(0.2, "#8bd8ff");
+  marbleGradient.addColorStop(0.58, "#348ac8");
+  marbleGradient.addColorStop(1, "#12365c");
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.fillStyle = marbleGradient;
+  context.fill();
+  context.shadowBlur = 0;
+
+  context.save();
+  context.beginPath();
+  context.arc(0, 0, radius * 0.86, 0, Math.PI * 2);
+  context.clip();
+  context.strokeStyle = "rgb(224 251 255 / 78%)";
+  context.lineWidth = Math.max(1.5, radius * 0.11);
+  context.beginPath();
+  context.arc(0, 0, radius * 0.52, -Math.PI * 0.85, Math.PI * 0.85);
+  context.stroke();
+  context.restore();
+
+  context.beginPath();
+  context.arc(-radius * 0.34, -radius * 0.38, radius * 0.13, 0, Math.PI * 2);
+  context.fillStyle = "#ffffff";
+  context.fill();
+  context.lineWidth = Math.max(1, radius * 0.08);
+  context.strokeStyle = "rgb(221 248 255 / 70%)";
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+function startPhysicsLoop() {
+  if (animationFrame || gameFinished || gameScreen.classList.contains("is-hidden")) return;
+  animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
+}
+
+function updatePhysicsFrame(timestamp) {
+  animationFrame = 0;
+  if (gameScreen.classList.contains("is-hidden") || gameFinished) return;
+
+  const deltaTime = previousFrameTime
+    ? Math.min((timestamp - previousFrameTime) / 1000, 1 / 30)
+    : 0;
+  previousFrameTime = timestamp;
+  if (deltaTime > 0) updatePhysics(deltaTime);
+  drawBoard();
+  updatePanel();
+  animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
+}
+
+function updatePhysics(deltaTime) {
+  const level = levels[currentLevelIndex];
+  const movingRight = heldKeys.has("ArrowRight") || heldKeys.has("KeyD");
+  const movingLeft = heldKeys.has("ArrowLeft") || heldKeys.has("KeyA");
+  const direction = Number(movingRight) - Number(movingLeft);
+  const braking = heldKeys.has("ArrowDown");
+  const previousX = marble.x;
+  const previousY = marble.y;
+
+  if (direction !== 0) {
+    marble.velocityX += direction * level.acceleration * deltaTime;
+  } else {
+    marble.velocityX *= Math.exp(-(marble.onGround ? 2.4 : 0.3) * deltaTime);
+  }
+  if (braking) marble.velocityX *= Math.exp(-8 * deltaTime);
+  marble.velocityX = Math.max(-level.maxSpeed, Math.min(level.maxSpeed, marble.velocityX));
+  marble.velocityY = Math.min(marble.velocityY + level.gravity * deltaTime, 12);
+  marble.onGround = false;
+
+  marble.x += marble.velocityX * deltaTime;
+  marble.x = Math.max(marble.radius, Math.min(level.width - marble.radius, marble.x));
+  resolveObstacleCollisions(level);
+
+  marble.y += marble.velocityY * deltaTime;
+  resolveObstacleCollisions(level);
+  resolvePlatformCollisions(level, previousX, previousY);
+  marble.rotation += marble.velocityX * deltaTime / marble.radius;
+
+  if (marble.y - marble.radius > level.height + 0.5) {
+    resetMarble();
+    gameMessage.textContent = "The marble fell into the channel and was returned to the start.";
+    playTone(190, 0.16);
+    return;
   }
 
-  drawTurbine(
-    left + (level.goal.x + 0.5) * tileSize,
-    top + (level.goal.y + 0.5) * tileSize,
-    tileSize * 0.34,
-    true,
-  );
-  drawCoil(
-    left + (playerPosition.x + 0.5) * tileSize,
-    top + (playerPosition.y + 0.5) * tileSize,
-    tileSize * 0.3,
-  );
+  if (isAtGoal()) {
+    gameFinished = true;
+    marble.velocityX = 0;
+    marble.velocityY = 0;
+    gameMessage.textContent = "Flywheel powered! Level complete.";
+    playTone(740, 0.22);
+  }
+}
+
+function resolveObstacleCollisions(level) {
+  for (const obstacle of level.obstacles) {
+    const surfaceY = getSurfaceY(level, obstacle.x + obstacle.width / 2);
+    if (surfaceY === null) continue;
+
+    const left = obstacle.x;
+    const right = obstacle.x + obstacle.width;
+    const top = surfaceY - obstacle.height;
+    const bottom = surfaceY;
+    const nearestX = Math.max(left, Math.min(right, marble.x));
+    const nearestY = Math.max(top, Math.min(bottom, marble.y));
+    let normalX = marble.x - nearestX;
+    let normalY = marble.y - nearestY;
+    let distance = Math.hypot(normalX, normalY);
+
+    if (distance >= marble.radius) continue;
+    if (distance === 0) {
+      const distances = [
+        { distance: marble.x - left, x: -1, y: 0 },
+        { distance: right - marble.x, x: 1, y: 0 },
+        { distance: marble.y - top, x: 0, y: -1 },
+        { distance: bottom - marble.y, x: 0, y: 1 },
+      ];
+      distances.sort((a, b) => a.distance - b.distance);
+      normalX = distances[0].x;
+      normalY = distances[0].y;
+      distance = -distances[0].distance;
+    } else {
+      normalX /= distance;
+      normalY /= distance;
+    }
+
+    marble.x += normalX * (marble.radius - distance);
+    marble.y += normalY * (marble.radius - distance);
+    const normalVelocity = marble.velocityX * normalX + marble.velocityY * normalY;
+    if (normalVelocity < 0) {
+      marble.velocityX -= normalVelocity * 1.08 * normalX;
+      marble.velocityY -= normalVelocity * 1.08 * normalY;
+    }
+    if (normalY < -0.5) marble.onGround = true;
+  }
+}
+
+function resolvePlatformCollisions(level, previousX, previousY) {
+  for (const platform of level.platforms) {
+    const lineX = platform.x2 - platform.x1;
+    const lineY = platform.y2 - platform.y1;
+    const lengthSquared = lineX * lineX + lineY * lineY;
+    const projection = ((marble.x - platform.x1) * lineX + (marble.y - platform.y1) * lineY) / lengthSquared;
+    if (projection < 0 || projection > 1) continue;
+
+    const surfaceX = platform.x1 + projection * lineX;
+    const surfaceY = platform.y1 + projection * lineY;
+    const length = Math.sqrt(lengthSquared);
+    const normalX = lineY / length;
+    const normalY = -lineX / length;
+    const side = (marble.x - surfaceX) * normalX + (marble.y - surfaceY) * normalY;
+    const previousSide = (previousX - surfaceX) * normalX + (previousY - surfaceY) * normalY;
+
+    if (side < 0 || side >= marble.radius || previousSide < -0.02) continue;
+
+    const penetration = marble.radius - side;
+    marble.x += normalX * penetration;
+    marble.y += normalY * penetration;
+    const normalVelocity = marble.velocityX * normalX + marble.velocityY * normalY;
+    if (normalVelocity < 0) {
+      marble.velocityX -= normalVelocity * 1.03 * normalX;
+      marble.velocityY -= normalVelocity * 1.03 * normalY;
+    }
+    if (normalY < -0.45) {
+      marble.onGround = true;
+      if (Math.abs(marble.velocityY) < 0.2) marble.velocityY = 0;
+    }
+  }
 }
 
 function drawEnvironment(width, height) {
@@ -375,58 +720,6 @@ function drawPipe(x, y, width) {
   }
 }
 
-function drawMetalTile(x, y, size, bright) {
-  const tileGradient = context.createLinearGradient(x, y, x + size, y + size);
-  tileGradient.addColorStop(0, bright ? "#536776" : "#405462");
-  tileGradient.addColorStop(0.45, bright ? "#344956" : "#2d414e");
-  tileGradient.addColorStop(1, "#1c2d39");
-  context.fillStyle = tileGradient;
-  roundedRect(x, y, size, size, Math.max(3, size * 0.08));
-  context.fill();
-
-  context.strokeStyle = "rgb(177 197 204 / 45%)";
-  context.lineWidth = Math.max(1, size * 0.018);
-  context.beginPath();
-  context.moveTo(x + size * 0.12, y + size * 0.1);
-  context.lineTo(x + size * 0.88, y + size * 0.1);
-  context.stroke();
-
-  if (size > 38) {
-    context.fillStyle = "rgb(203 218 222 / 45%)";
-    const boltSize = Math.max(1.5, size * 0.025);
-    for (const [boltX, boltY] of [[0.13, 0.16], [0.87, 0.16], [0.13, 0.84], [0.87, 0.84]]) {
-      context.beginPath();
-      context.arc(x + size * boltX, y + size * boltY, boltSize, 0, Math.PI * 2);
-      context.fill();
-    }
-  }
-}
-
-function drawBarrier(x, y, size) {
-  const inset = size * 0.14;
-  const barrierX = x + inset;
-  const barrierY = y + inset;
-  const barrierSize = size - inset * 2;
-  const barrierGradient = context.createLinearGradient(barrierX, barrierY, barrierX, barrierY + barrierSize);
-  barrierGradient.addColorStop(0, "#bd8251");
-  barrierGradient.addColorStop(0.2, "#655a50");
-  barrierGradient.addColorStop(1, "#303a40");
-  context.fillStyle = barrierGradient;
-  roundedRect(barrierX, barrierY, barrierSize, barrierSize, Math.max(3, size * 0.06));
-  context.fill();
-  context.strokeStyle = "#d29a60";
-  context.lineWidth = Math.max(1.5, size * 0.035);
-  context.stroke();
-
-  context.fillStyle = "rgb(17 28 35 / 75%)";
-  roundedRect(barrierX + barrierSize * 0.14, barrierY + barrierSize * 0.38, barrierSize * 0.72, barrierSize * 0.24, 3);
-  context.fill();
-  context.fillStyle = "#d99a5c";
-  context.fillRect(barrierX + barrierSize * 0.2, barrierY + barrierSize * 0.44, barrierSize * 0.6, barrierSize * 0.08);
-
-  drawBolts(barrierX, barrierY, barrierSize, barrierSize, Math.max(1.5, size * 0.025));
-}
-
 function drawBolts(x, y, width, height, radius) {
   context.fillStyle = "#b0bec3";
   context.strokeStyle = "rgb(13 23 30 / 85%)";
@@ -515,63 +808,9 @@ function drawTurbine(x, y, radius, glowing) {
   context.restore();
 }
 
-function drawCoil(x, y, radius) {
-  context.save();
-  context.shadowColor = "#48a9ff";
-  context.shadowBlur = radius * 1.1;
-  context.beginPath();
-  context.arc(x, y, radius, 0, Math.PI * 2);
-  context.fillStyle = "#122c42";
-  context.fill();
-  context.lineWidth = Math.max(2, radius * 0.2);
-  context.strokeStyle = "#61a8ff";
-  context.stroke();
-  context.shadowBlur = 0;
-
-  context.beginPath();
-  context.arc(x, y, radius * 0.56, 0, Math.PI * 2);
-  context.strokeStyle = "#d9f3ff";
-  context.lineWidth = Math.max(1.5, radius * 0.1);
-  context.stroke();
-  context.beginPath();
-  context.arc(x, y, radius * 0.2, 0, Math.PI * 2);
-  context.fillStyle = "#84d7ff";
-  context.fill();
-  context.restore();
-}
-
 function roundedRect(x, y, width, height, radius) {
   context.beginPath();
   context.roundRect(x, y, width, height, radius);
-}
-
-function moveToTile(x, y) {
-  const level = levels[currentLevelIndex];
-  const distance = Math.abs(x - playerPosition.x) + Math.abs(y - playerPosition.y);
-  const isInsideBoard = x >= 0 && x < level.width && y >= 0 && y < level.height;
-
-  if (gameFinished || !isInsideBoard || distance !== 1 || hasWallAt(x, y, level)) {
-    return;
-  }
-
-  playerPosition = { x, y };
-  turnsUsed += 1;
-
-  if (isAtGoal()) {
-    gameFinished = true;
-    gameMessage.textContent = "Flywheel powered! Level complete.";
-    playTone(740, 0.22);
-  } else if (turnsUsed >= level.maxTurns) {
-    gameFinished = true;
-    gameMessage.textContent = "No turns left. Restart and try another route.";
-    playTone(180, 0.2);
-  } else {
-    gameMessage.textContent = "Good move. Keep guiding the coil.";
-    playTone(360, 0.07);
-  }
-
-  updatePanel();
-  drawBoard();
 }
 
 document.querySelector("#play-button").addEventListener("click", () => startGame(0));
@@ -581,6 +820,10 @@ document.querySelector("#sound-settings-button").addEventListener("click", () =>
 document.querySelector("#exit-button").addEventListener("click", () => showDialog(exitDialog));
 
 document.querySelector("#return-menu-button").addEventListener("click", () => {
+  window.cancelAnimationFrame(animationFrame);
+  animationFrame = 0;
+  previousFrameTime = 0;
+  heldKeys.clear();
   gameScreen.classList.add("is-hidden");
   startMenu.classList.remove("is-hidden");
   playTone(320, 0.08);
@@ -608,27 +851,50 @@ soundVolume.addEventListener("input", () => {
   volumeValue.value = `${soundVolume.value}%`;
 });
 
-canvas.addEventListener("click", (event) => {
-  if (!boardLayout) return;
+window.addEventListener("keydown", (event) => {
+  if (gameScreen.classList.contains("is-hidden") || gameFinished) return;
+  if (event.target instanceof HTMLElement && ["INPUT", "SELECT"].includes(event.target.tagName)) return;
 
-  const bounds = canvas.getBoundingClientRect();
-  const x = Math.floor((event.clientX - bounds.left - boardLayout.left) / boardLayout.tileSize);
-  const y = Math.floor((event.clientY - bounds.top - boardLayout.top) / boardLayout.tileSize);
-  moveToTile(x, y);
+  const controlKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyA", "KeyD"];
+  if (!controlKeys.includes(event.code)) return;
+  event.preventDefault();
+  heldKeys.add(event.code);
+
+  const jumpPressed = event.code === "ArrowUp" || event.code === "Space";
+  if (jumpPressed && !event.repeat && marble.onGround) {
+    marble.velocityY = -levels[currentLevelIndex].jumpSpeed;
+    marble.onGround = false;
+    playTone(480, 0.09);
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  heldKeys.delete(event.code);
+});
+
+window.addEventListener("blur", () => {
+  heldKeys.clear();
 });
 
 levelSelect.addEventListener("change", () => {
   loadLevel(Number(levelSelect.value));
+  canvas.focus({ preventScroll: true });
+  previousFrameTime = 0;
+  startPhysicsLoop();
 });
 
 resetButton.addEventListener("click", () => {
   loadLevel(currentLevelIndex);
+  previousFrameTime = 0;
+  startPhysicsLoop();
   playTone(300, 0.1);
 });
 
 nextButton.addEventListener("click", () => {
   if (currentLevelIndex < levels.length - 1 && isAtGoal()) {
     loadLevel(currentLevelIndex + 1);
+    previousFrameTime = 0;
+    startPhysicsLoop();
     playTone(620, 0.12);
   }
 });
