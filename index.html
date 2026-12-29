@@ -177,6 +177,13 @@
                 </button>
               </div>
               <p class="polarity-help">Drag blocks; focus the rail: 1/2 selects · ←/→ or A/D moves · P reverses.</p>
+              <div class="bridge-relay" id="bridge-relay" data-state="inactive">
+                <div class="bridge-readout">
+                  <span>BRIDGE CALIBRATION</span>
+                  <strong id="bridge-target">—</strong>
+                </div>
+                <p id="bridge-status" role="status" aria-live="polite">No bridge relay on this level.</p>
+              </div>
             </section>
 
             <div class="stats" aria-live="polite">
@@ -237,6 +244,7 @@
         <li><span>01</span><p>Roll with ←/→ or A/D. Hold a direction to build speed.</p></li>
         <li><span>02</span><p>Press ↑ or Space to jump; use ↓ to brake before a gap.</p></li>
         <li><span>03</span><p>Use slopes and momentum to reach the glowing flywheel.</p></li>
+        <li><span>04</span><p>On the Switchback, pair opposite poles and set the micrometer to 1.25 mm to stabilize the bridge.</p></li>
       </ol>
       <button class="button button-primary dialog-done" type="button" data-close-dialog>Got it</button>
     </dialog>

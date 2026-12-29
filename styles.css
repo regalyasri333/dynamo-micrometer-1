@@ -774,6 +774,57 @@ canvas {
   line-height: 1.45;
 }
 
+.bridge-relay {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+  padding: 0.6rem 0.65rem;
+  border: 1px solid rgb(128 159 168 / 20%);
+  border-radius: 0.55rem;
+  background: rgb(9 20 27 / 42%);
+}
+
+.bridge-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bridge-readout span {
+  color: #91a5ad;
+  font-size: 0.58rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.bridge-readout strong {
+  color: #d7fff4;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bridge-relay p {
+  margin: 0;
+  color: #a4b7bd;
+  font-size: 0.66rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.bridge-relay[data-state="stable"] {
+  border-color: rgb(88 235 207 / 55%);
+  box-shadow: inset 0 0 1rem rgb(70 228 203 / 9%);
+}
+
+.bridge-relay[data-state="stable"] p {
+  color: #7ff2dc;
+}
+
+.bridge-relay[data-state="unstable"] p {
+  color: #ffc078;
+}
+
 .stats {
   display: grid;
   grid-template-columns: 1fr 1fr;

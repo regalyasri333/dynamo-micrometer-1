@@ -36,6 +36,7 @@ const levels = [
       { x1: 3.15, y1: 4.5, x2: 5.05, y2: 4.5 },
       { x1: 5.8, y1: 4.9, x2: 7.75, y2: 4.9 },
     ],
+    bridge: { x1: 2.35, y1: 4.9, x2: 3.15, y2: 4.5, calibrationSteps: 125 },
     obstacles: [
       { x: 1.65, width: 0.4, height: 0.58 },
       { x: 4.1, width: 0.45, height: 0.7 },
@@ -133,6 +134,8 @@ const polarityStatus = document.querySelector("#polarity-status");
 const selectBlockAButton = document.querySelector("#select-block-a");
 const selectBlockBButton = document.querySelector("#select-block-b");
 const flipPolarityButton = document.querySelector("#flip-polarity");
+const bridgeTarget = document.querySelector("#bridge-target");
+const bridgeStatus = document.querySelector("#bridge-status");
 const startMenu = document.querySelector("#start-menu");
 const gameScreen = document.querySelector("#game-screen");
 const levelOptions = document.querySelector("#level-options");
@@ -204,8 +207,11 @@ function loadLevel(index) {
   resetMarble();
   levelSelect.value = String(index);
   levelName.textContent = `Level ${index + 1} · ${levels[index].name}`;
-  gameMessage.textContent = "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
+  gameMessage.textContent = levels[index].bridge
+    ? "Pair opposite poles and set the micrometer to 1.25 mm to bridge the gap."
+    : "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
   nextButton.disabled = true;
+  updateBridgeStatus();
   updatePanel();
   if (!gameScreen.classList.contains("is-hidden")) drawBoard();
 }
@@ -258,6 +264,7 @@ function updatePanel() {
   speedValue.textContent = Math.abs(marble.velocityX).toFixed(1);
   gameStatus.textContent = gameFinished ? "Complete" : "In play";
   nextButton.disabled = !gameFinished || currentLevelIndex === levels.length - 1;
+  updateBridgeStatus();
 }
 
 function updateDialReadout() {
@@ -274,6 +281,7 @@ function changeDial(stepChange) {
 
   dialSteps = nextPosition;
   updateDialReadout();
+  updateBridgeStatus();
   playTone(300 + (dialSteps % 25) * 12, 0.05);
   if (!dialAnimationFrame) dialAnimationFrame = window.requestAnimationFrame(animateDial);
 }
@@ -466,6 +474,42 @@ function getPolarityState() {
   };
 }
 
+function getBridgeState(level = levels[currentLevelIndex]) {
+  if (!level.bridge) {
+    return { available: false, stable: false, connected: false, calibrated: false };
+  }
+
+  const connected = getPolarityState().connected;
+  const calibrated = dialSteps === level.bridge.calibrationSteps;
+  return { available: true, stable: connected && calibrated, connected, calibrated };
+}
+
+function updateBridgeStatus() {
+  const level = levels[currentLevelIndex];
+  const state = getBridgeState(level);
+  let statusText;
+  let statusType;
+  if (!state.available) {
+    bridgeTarget.textContent = "—";
+    statusText = "No bridge relay on this level.";
+    statusType = "inactive";
+  } else if (state.connected) {
+    const requiredValue = (level.bridge.calibrationSteps * 0.01).toFixed(2);
+    bridgeTarget.textContent = `${requiredValue} mm`;
+    statusText = state.calibrated
+      ? "Bridge stable — the marble can cross."
+      : `Poles paired; set the micrometer to ${requiredValue} mm.`;
+    statusType = state.stable ? "stable" : "unstable";
+  } else {
+    const requiredValue = (level.bridge.calibrationSteps * 0.01).toFixed(2);
+    bridgeTarget.textContent = `${requiredValue} mm`;
+    statusText = `Unstable — pair opposite poles and set ${requiredValue} mm.`;
+    statusType = "unstable";
+  }
+  if (bridgeStatus.textContent !== statusText) bridgeStatus.textContent = statusText;
+  bridgeStatus.dataset.state = statusType;
+}
+
 function renderPolarityScene() {
   if (gameScreen.classList.contains("is-hidden")) return;
   if (polarityAnimationFrame) window.cancelAnimationFrame(polarityAnimationFrame);
@@ -645,12 +689,14 @@ function movePolarityBlock(index, position) {
   polarityBlocks[index].position = Math.max(minimumPosition, Math.min(maximumPosition, position));
   selectedPolarityBlock = index;
   updatePolarityControls();
+  updateBridgeStatus();
   renderPolarityScene();
 }
 
 function reverseSelectedPolarity() {
   polarityBlocks[selectedPolarityBlock].polarity *= -1;
   updatePolarityControls();
+  updateBridgeStatus();
   renderPolarityScene();
   playTone(260, 0.09);
 }
@@ -776,6 +822,7 @@ function drawBoard() {
   context.restore();
 
   for (const platform of level.platforms) drawPlatform(platform);
+  if (level.bridge) drawBridge(level.bridge, getBridgeState(level).stable);
   for (const obstacle of level.obstacles) drawObstacle(obstacle, level);
 
   const goalSurface = getSurfaceY(level, level.goal.x);
@@ -826,6 +873,80 @@ function drawPlatform(platform) {
   context.strokeStyle = "#d1d9d7";
   context.lineWidth = Math.max(2, unit * 0.055);
   context.stroke();
+}
+
+function drawBridge(bridge, stable) {
+  const { left, top, unit } = boardLayout;
+  const x1 = left + bridge.x1 * unit;
+  const y1 = top + bridge.y1 * unit;
+  const x2 = left + bridge.x2 * unit;
+  const y2 = top + bridge.y2 * unit;
+
+  context.save();
+  if (!stable) {
+    const flicker = 0.35 + (Math.sin(performance.now() / 95) + 1) * 0.18;
+    context.globalAlpha = flicker;
+    context.setLineDash([unit * 0.12, unit * 0.1]);
+    context.strokeStyle = "#ffb46b";
+    context.lineWidth = Math.max(2, unit * 0.045);
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.stroke();
+    context.setLineDash([]);
+
+    const sparkX = x1 + (x2 - x1) * (0.42 + Math.sin(performance.now() / 180) * 0.08);
+    const sparkY = y1 + (y2 - y1) * ((sparkX - x1) / (x2 - x1));
+    context.shadowColor = "#ff9564";
+    context.shadowBlur = unit * 0.22;
+    context.fillStyle = "#ffe0a2";
+    context.beginPath();
+    context.arc(sparkX, sparkY, Math.max(2, unit * 0.045), 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+    return;
+  }
+
+  const lineX = x2 - x1;
+  const lineY = y2 - y1;
+  const length = Math.hypot(lineX, lineY);
+  const downX = -lineY / length;
+  const downY = lineX / length;
+  const thickness = unit * 0.2;
+  const bridgeGradient = context.createLinearGradient(x1, y1, x1, y1 + thickness);
+  bridgeGradient.addColorStop(0, "#b8d5d3");
+  bridgeGradient.addColorStop(0.18, "#55e6d4");
+  bridgeGradient.addColorStop(1, "#1f6870");
+  context.shadowColor = "#4ff5df";
+  context.shadowBlur = unit * 0.24;
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.lineTo(x2 + downX * thickness, y2 + downY * thickness);
+  context.lineTo(x1 + downX * thickness, y1 + downY * thickness);
+  context.closePath();
+  context.fillStyle = bridgeGradient;
+  context.fill();
+  context.shadowBlur = 0;
+  context.strokeStyle = "#c8fff3";
+  context.lineWidth = Math.max(2, unit * 0.045);
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.stroke();
+
+  for (let brace = 1; brace <= 3; brace += 1) {
+    const progress = brace / 4;
+    const braceX = x1 + lineX * progress;
+    const braceY = y1 + lineY * progress;
+    context.strokeStyle = "rgb(211 255 245 / 78%)";
+    context.lineWidth = Math.max(1, unit * 0.025);
+    context.beginPath();
+    context.moveTo(braceX, braceY);
+    context.lineTo(braceX + downX * thickness, braceY + downY * thickness);
+    context.stroke();
+  }
+  context.restore();
 }
 
 function drawObstacle(obstacle, level) {
@@ -1009,7 +1130,10 @@ function resolveObstacleCollisions(level) {
 }
 
 function resolvePlatformCollisions(level, previousX, previousY) {
-  for (const platform of level.platforms) {
+  const platforms = getBridgeState(level).stable
+    ? [...level.platforms, level.bridge]
+    : level.platforms;
+  for (const platform of platforms) {
     const lineX = platform.x2 - platform.x1;
     const lineY = platform.y2 - platform.y1;
     const lengthSquared = lineX * lineX + lineY * lineY;
