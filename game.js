@@ -1048,42 +1048,80 @@ function updatePhysics(deltaTime) {
   const movingLeft = heldKeys.has("ArrowLeft") || heldKeys.has("KeyA");
   const direction = Number(movingRight) - Number(movingLeft);
   const braking = heldKeys.has("ArrowDown");
-  const previousX = marble.x;
-  const previousY = marble.y;
+  const substepCount = Math.max(1, Math.ceil(deltaTime * 120));
+  const substep = deltaTime / substepCount;
 
-  if (direction !== 0) {
-    marble.velocityX += direction * level.acceleration * deltaTime;
-  } else {
-    marble.velocityX *= Math.exp(-(marble.onGround ? 2.4 : 0.3) * deltaTime);
+  for (let step = 0; step < substepCount; step += 1) {
+    const previousX = marble.x;
+    const previousY = marble.y;
+
+    if (direction !== 0) {
+      marble.velocityX += direction * level.acceleration * substep;
+    } else {
+      marble.velocityX *= Math.exp(-(marble.onGround ? 1.6 : 0.12) * substep);
+    }
+    if (braking) marble.velocityX *= Math.exp(-8 * substep);
+    marble.velocityX = Math.max(-level.maxSpeed, Math.min(level.maxSpeed, marble.velocityX));
+    marble.velocityY = Math.min(marble.velocityY + level.gravity * substep, 12);
+    marble.onGround = false;
+
+    marble.x += marble.velocityX * substep;
+    resolveWorldBounds(level);
+    resolveObstacleCollisions(level);
+    marble.y += marble.velocityY * substep;
+    resolveWorldBounds(level);
+    resolveObstacleCollisions(level);
+    resolvePlatformCollisions(level, previousX, previousY);
+    marble.rotation += marble.velocityX * substep / marble.radius;
+
+    if (marble.y - marble.radius > level.height + 0.5) {
+      resetMarble();
+      gameMessage.textContent = "The marble fell into the channel and was returned to the start.";
+      playTone(190, 0.16);
+      return;
+    }
+
+    if (isAtGoal()) {
+      gameFinished = true;
+      marble.velocityX = 0;
+      marble.velocityY = 0;
+      gameMessage.textContent = "Flywheel powered! Level complete.";
+      playTone(740, 0.22);
+      return;
+    }
   }
-  if (braking) marble.velocityX *= Math.exp(-8 * deltaTime);
-  marble.velocityX = Math.max(-level.maxSpeed, Math.min(level.maxSpeed, marble.velocityX));
-  marble.velocityY = Math.min(marble.velocityY + level.gravity * deltaTime, 12);
-  marble.onGround = false;
+}
 
-  marble.x += marble.velocityX * deltaTime;
-  marble.x = Math.max(marble.radius, Math.min(level.width - marble.radius, marble.x));
-  resolveObstacleCollisions(level);
-
-  marble.y += marble.velocityY * deltaTime;
-  resolveObstacleCollisions(level);
-  resolvePlatformCollisions(level, previousX, previousY);
-  marble.rotation += marble.velocityX * deltaTime / marble.radius;
-
-  if (marble.y - marble.radius > level.height + 0.5) {
-    resetMarble();
-    gameMessage.textContent = "The marble fell into the channel and was returned to the start.";
-    playTone(190, 0.16);
-    return;
+function resolveWorldBounds(level) {
+  if (marble.x < marble.radius) {
+    applyCollisionResponse(1, 0, marble.radius - marble.x, 0.35, 0.2);
+  } else if (marble.x > level.width - marble.radius) {
+    applyCollisionResponse(-1, 0, marble.x - (level.width - marble.radius), 0.35, 0.2);
   }
 
-  if (isAtGoal()) {
-    gameFinished = true;
-    marble.velocityX = 0;
-    marble.velocityY = 0;
-    gameMessage.textContent = "Flywheel powered! Level complete.";
-    playTone(740, 0.22);
+  if (marble.y < marble.radius) {
+    applyCollisionResponse(0, 1, marble.radius - marble.y, 0.25, 0.15);
   }
+}
+
+function applyCollisionResponse(normalX, normalY, penetration, restitution, friction) {
+  marble.x += normalX * penetration;
+  marble.y += normalY * penetration;
+
+  const normalVelocity = marble.velocityX * normalX + marble.velocityY * normalY;
+  if (normalVelocity >= 0) return;
+
+  const normalImpulse = -(1 + restitution) * normalVelocity;
+  marble.velocityX += normalImpulse * normalX;
+  marble.velocityY += normalImpulse * normalY;
+
+  const tangentX = -normalY;
+  const tangentY = normalX;
+  const tangentVelocity = marble.velocityX * tangentX + marble.velocityY * tangentY;
+  const frictionImpulse = Math.min(Math.abs(tangentVelocity), friction * normalImpulse);
+  const frictionDirection = Math.sign(tangentVelocity);
+  marble.velocityX -= frictionDirection * frictionImpulse * tangentX;
+  marble.velocityY -= frictionDirection * frictionImpulse * tangentY;
 }
 
 function resolveObstacleCollisions(level) {
@@ -1118,13 +1156,7 @@ function resolveObstacleCollisions(level) {
       normalY /= distance;
     }
 
-    marble.x += normalX * (marble.radius - distance);
-    marble.y += normalY * (marble.radius - distance);
-    const normalVelocity = marble.velocityX * normalX + marble.velocityY * normalY;
-    if (normalVelocity < 0) {
-      marble.velocityX -= normalVelocity * 1.08 * normalX;
-      marble.velocityY -= normalVelocity * 1.08 * normalY;
-    }
+    applyCollisionResponse(normalX, normalY, marble.radius - distance, 0.32, 0.24);
     if (normalY < -0.5) marble.onGround = true;
   }
 }
@@ -1137,30 +1169,34 @@ function resolvePlatformCollisions(level, previousX, previousY) {
     const lineX = platform.x2 - platform.x1;
     const lineY = platform.y2 - platform.y1;
     const lengthSquared = lineX * lineX + lineY * lineY;
-    const projection = ((marble.x - platform.x1) * lineX + (marble.y - platform.y1) * lineY) / lengthSquared;
-    if (projection < 0 || projection > 1) continue;
+    const rawProjection = ((marble.x - platform.x1) * lineX + (marble.y - platform.y1) * lineY) / lengthSquared;
+    const projection = Math.max(0, Math.min(1, rawProjection));
 
     const surfaceX = platform.x1 + projection * lineX;
     const surfaceY = platform.y1 + projection * lineY;
     const length = Math.sqrt(lengthSquared);
-    const normalX = lineY / length;
-    const normalY = -lineX / length;
-    const side = (marble.x - surfaceX) * normalX + (marble.y - surfaceY) * normalY;
-    const previousSide = (previousX - surfaceX) * normalX + (previousY - surfaceY) * normalY;
+    const deltaX = marble.x - surfaceX;
+    const deltaY = marble.y - surfaceY;
+    const distance = Math.hypot(deltaX, deltaY);
+    if (distance >= marble.radius) continue;
 
-    if (side < 0 || side >= marble.radius || previousSide < -0.02) continue;
-
-    const penetration = marble.radius - side;
-    marble.x += normalX * penetration;
-    marble.y += normalY * penetration;
-    const normalVelocity = marble.velocityX * normalX + marble.velocityY * normalY;
-    if (normalVelocity < 0) {
-      marble.velocityX -= normalVelocity * 1.03 * normalX;
-      marble.velocityY -= normalVelocity * 1.03 * normalY;
+    let normalX;
+    let normalY;
+    if (distance > 0.0001) {
+      normalX = deltaX / distance;
+      normalY = deltaY / distance;
+    } else {
+      const baseNormalX = lineY / length;
+      const baseNormalY = -lineX / length;
+      const previousSide = (previousX - surfaceX) * baseNormalX + (previousY - surfaceY) * baseNormalY;
+      const side = previousSide >= 0 ? 1 : -1;
+      normalX = baseNormalX * side;
+      normalY = baseNormalY * side;
     }
+
+    applyCollisionResponse(normalX, normalY, marble.radius - distance, 0.12, 0.18);
     if (normalY < -0.45) {
       marble.onGround = true;
-      if (Math.abs(marble.velocityY) < 0.2) marble.velocityY = 0;
     }
   }
 }
