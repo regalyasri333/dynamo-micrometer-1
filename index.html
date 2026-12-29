@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101923" />
+    <title>Flywheel Coil Challenge</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div class="brand">
+          <p class="eyebrow">A turn-based strategy puzzle</p>
+          <h1>Flywheel <span>Coil</span> Challenge</h1>
+        </div>
+        <div class="level-picker">
+          <label for="level-select">Level</label>
+          <select id="level-select" aria-label="Choose a level"></select>
+        </div>
+      </header>
+
+      <section class="game-layout" aria-label="Game">
+        <div class="board-frame">
+          <canvas
+            id="game-canvas"
+            aria-label="Game board. Click an adjacent tile to move the coil."
+          >
+            Your browser does not support the HTML canvas element.
+          </canvas>
+        </div>
+
+        <aside class="game-panel">
+          <div class="panel-heading">
+            <p class="eyebrow" id="level-name">Level 1</p>
+            <h2>Route the energy</h2>
+          </div>
+          <p class="instructions">
+            Guide the blue coil to the green flywheel. Move one tile at a time,
+            avoid the red barriers, and reach the goal before your turns run out.
+          </p>
+
+          <div class="stats" aria-live="polite">
+            <div class="stat">
+              <span class="stat-label">Turns left</span>
+              <strong id="turns-left">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Status</span>
+              <strong id="game-status">Ready</strong>
+            </div>
+          </div>
+
+          <p class="message" id="game-message" aria-live="polite">
+            Select an adjacent tile to move.
+          </p>
+
+          <div class="panel-actions">
+            <button class="button button-secondary" id="reset-button" type="button">
+              Restart level
+            </button>
+            <button class="button button-primary" id="next-button" type="button" disabled>
+              Next level
+            </button>
+          </div>
+
+          <div class="legend" aria-label="Board legend">
+            <span><i class="legend-dot coil-dot"></i>Coil</span>
+            <span><i class="legend-dot wall-dot"></i>Barrier</span>
+            <span><i class="legend-dot goal-dot"></i>Flywheel</span>
+          </div>
+        </aside>
+      </section>
+      <footer>Plan your route. Every move counts.</footer>
+    </main>
+  </body>
+</html>
