@@ -250,6 +250,7 @@ let animationFrame = 0;
 let previousFrameTime = 0;
 let elapsedGameTime = 0;
 const heldKeys = new Set();
+const reducedMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 let soundsEnabled = true;
 let effectsVolume = 0.35;
 let audioContext;
@@ -261,12 +262,13 @@ let lastDialAngle = 0;
 let dialDragRemainder = 0;
 let tutorialDialMoved = false;
 const polarityBlocks = [
-  { name: "Block A", polarity: 1, position: 0.28 },
-  { name: "Block B", polarity: -1, position: 0.72 },
+  { name: "Block A", polarity: 1, position: 0.28, visualPosition: 0.28 },
+  { name: "Block B", polarity: -1, position: 0.72, visualPosition: 0.72 },
 ];
 let selectedPolarityBlock = 0;
 let draggingPolarityBlock = false;
 let polarityAnimationFrame = 0;
+const bridgeAudioStates = new Map();
 let levelProgress = { unlockedThrough: 0, completedLevels: [] };
 let score = 0;
 const highestScoringX = levels.map((level) => level.start.x);
@@ -408,6 +410,7 @@ function createLevelMenuOptions() {
 function loadLevel(index) {
   const level = levels[index];
   currentLevelIndex = index;
+  bridgeAudioStates.clear();
   gameFinished = false;
   victoryStartedAt = 0;
   elapsedGameTime = 0;
@@ -477,7 +480,7 @@ function showDialog(dialog) {
   playTone(420, 0.07);
 }
 
-function playTone(frequency, duration) {
+function playTone(frequency, duration, waveform = "sine", volumeScale = 1) {
   if (!soundsEnabled || effectsVolume === 0) return;
 
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -488,9 +491,9 @@ function playTone(frequency, duration) {
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
   const now = audioContext.currentTime;
-  oscillator.type = "sine";
+  oscillator.type = waveform;
   oscillator.frequency.setValueAtTime(frequency, now);
-  gain.gain.setValueAtTime(effectsVolume * 0.08, now);
+  gain.gain.setValueAtTime(effectsVolume * 0.08 * volumeScale, now);
   gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
   oscillator.connect(gain);
   gain.connect(audioContext.destination);
@@ -500,6 +503,29 @@ function playTone(frequency, duration) {
   }, { once: true });
   oscillator.start(now);
   oscillator.stop(now + duration);
+}
+
+function playControlSound(frequency = 360) {
+  playTone(frequency, 0.035, "square", 0.32);
+}
+
+function playPolarityTransition(wasConnected) {
+  const isConnected = getPolarityState().connected;
+  if (wasConnected === isConnected) return false;
+
+  if (isConnected) {
+    playTone(660, 0.1, "triangle", 0.7);
+    window.setTimeout(() => playTone(880, 0.13, "sine", 0.6), 70);
+  } else {
+    playTone(250, 0.075, "square", 0.32);
+  }
+  return true;
+}
+
+function playBridgeActivationSound() {
+  playTone(520, 0.1, "triangle", 0.65);
+  window.setTimeout(() => playTone(660, 0.12, "triangle", 0.58), 65);
+  window.setTimeout(() => playTone(820, 0.16, "sine", 0.5), 130);
 }
 
 function updatePanel() {
@@ -632,11 +658,23 @@ function changeDial(stepChange) {
   updateDialReadout();
   updateBridgeStatus();
   updateTutorial();
-  playTone(300 + (dialSteps % 25) * 12, 0.05);
-  if (!dialAnimationFrame) dialAnimationFrame = window.requestAnimationFrame(animateDial);
+  playTone(720 + (dialSteps % 25) * 14, 0.028, "square", 0.28);
+  if (reducedMotionPreference.matches) {
+    dialVisualSteps = dialSteps;
+    drawMicrometer();
+  } else if (!dialAnimationFrame) {
+    dialAnimationFrame = window.requestAnimationFrame(animateDial);
+  }
 }
 
 function animateDial() {
+  if (reducedMotionPreference.matches) {
+    dialVisualSteps = dialSteps;
+    dialAnimationFrame = 0;
+    drawMicrometer();
+    return;
+  }
+
   const difference = dialSteps - dialVisualSteps;
   if (Math.abs(difference) < 0.01) {
     dialVisualSteps = dialSteps;
@@ -937,9 +975,20 @@ function getBridgeState(level = levels[currentLevelIndex], bridge) {
   };
 }
 
+function updateBridgeActivationAudio(level, targets) {
+  targets.forEach((bridge, index) => {
+    const bridgeKey = `${currentLevelIndex}:${bridge.name || index}`;
+    const stable = getBridgeState(level, bridge).stable;
+    const wasStable = bridgeAudioStates.get(bridgeKey) === true;
+    if (stable && !wasStable) playBridgeActivationSound();
+    bridgeAudioStates.set(bridgeKey, stable);
+  });
+}
+
 function updateBridgeStatus() {
   const level = levels[currentLevelIndex];
   const targets = getBridgeTargets(level);
+  updateBridgeActivationAudio(level, targets);
   const pressureState = getTurbinePressureState(level);
   let statusText;
   let statusType;
@@ -1095,14 +1144,22 @@ function renderPolarityScene() {
   if (polarityAnimationFrame) window.cancelAnimationFrame(polarityAnimationFrame);
   polarityAnimationFrame = 0;
   const state = drawPolarityScene();
-  if (state.connected) polarityAnimationFrame = window.requestAnimationFrame(animatePolarityConnection);
+  if ((!reducedMotionPreference.matches && state.connected) || hasPolarityMovement()) {
+    polarityAnimationFrame = window.requestAnimationFrame(animatePolarityScene);
+  }
 }
 
-function animatePolarityConnection() {
+function hasPolarityMovement() {
+  return polarityBlocks.some((block) => Math.abs(block.position - block.visualPosition) > 0.001);
+}
+
+function animatePolarityScene() {
   polarityAnimationFrame = 0;
   if (gameScreen.classList.contains("is-hidden")) return;
   const state = drawPolarityScene();
-  if (state.connected) polarityAnimationFrame = window.requestAnimationFrame(animatePolarityConnection);
+  if ((!reducedMotionPreference.matches && state.connected) || hasPolarityMovement()) {
+    polarityAnimationFrame = window.requestAnimationFrame(animatePolarityScene);
+  }
 }
 
 function drawPolarityScene() {
@@ -1126,7 +1183,13 @@ function drawPolarityScene() {
   const railY = height * 0.73;
   const blockY = height * 0.4;
   const blockRadius = Math.min(height * 0.18, width * 0.075);
-  const blockX = polarityBlocks.map((block) => trackX + block.position * trackWidth);
+  polarityBlocks.forEach((block) => {
+    const difference = block.position - block.visualPosition;
+    block.visualPosition = reducedMotionPreference.matches || Math.abs(difference) < 0.001
+      ? block.position
+      : block.visualPosition + difference * 0.24;
+  });
+  const blockX = polarityBlocks.map((block) => trackX + block.visualPosition * trackWidth);
   const state = getPolarityState();
 
   polarityContext.fillStyle = "rgb(5 15 21 / 48%)";
@@ -1154,7 +1217,9 @@ function drawPolarityScene() {
   }
 
   if (state.connected) {
-    const pulse = 0.65 + Math.sin(performance.now() / 120) * 0.25;
+    const pulse = reducedMotionPreference.matches
+      ? 0.82
+      : 0.65 + Math.sin(performance.now() / 120) * 0.25;
     const startX = blockX[0] + blockRadius * 0.88;
     const endX = blockX[1] - blockRadius * 0.88;
     polarityContext.save();
@@ -1255,13 +1320,16 @@ function updatePolarityControls() {
 }
 
 function selectPolarityBlock(index, focusCanvas) {
+  const changedSelection = selectedPolarityBlock !== index;
   selectedPolarityBlock = index;
   updatePolarityControls();
   if (focusCanvas) polarityCanvas.focus({ preventScroll: true });
   renderPolarityScene();
+  if (changedSelection) playControlSound(420);
 }
 
 function movePolarityBlock(index, position) {
+  const wasConnected = getPolarityState().connected;
   const otherIndex = index === 0 ? 1 : 0;
   const minimumGap = 0.18;
   const minimumPosition = index === 0 ? 0.06 : polarityBlocks[otherIndex].position + minimumGap;
@@ -1272,15 +1340,17 @@ function movePolarityBlock(index, position) {
   updateBridgeStatus();
   updateTutorial();
   renderPolarityScene();
+  playPolarityTransition(wasConnected);
 }
 
 function reverseSelectedPolarity() {
+  const wasConnected = getPolarityState().connected;
   polarityBlocks[selectedPolarityBlock].polarity *= -1;
   updatePolarityControls();
   updateBridgeStatus();
   updateTutorial();
   renderPolarityScene();
-  playTone(260, 0.09);
+  if (!playPolarityTransition(wasConnected)) playControlSound(260);
 }
 
 function polarityPositionFromPointer(event) {
@@ -1530,12 +1600,16 @@ function drawBridge(bridge, stable) {
   const downX = -lineY / length;
   const downY = lineX / length;
   const thickness = unit * 0.2;
+  const pulse = reducedMotionPreference.matches
+    ? 0.84
+    : 0.84 + Math.sin(performance.now() / 150) * 0.12;
+  context.globalAlpha = pulse;
   const bridgeGradient = context.createLinearGradient(x1, y1, x1, y1 + thickness);
   bridgeGradient.addColorStop(0, "#b8d5d3");
   bridgeGradient.addColorStop(0.18, "#55e6d4");
   bridgeGradient.addColorStop(1, "#1f6870");
   context.shadowColor = "#4ff5df";
-  context.shadowBlur = unit * 0.24;
+  context.shadowBlur = unit * (0.16 + pulse * 0.1);
   context.beginPath();
   context.moveTo(x1, y1);
   context.lineTo(x2, y2);
@@ -2381,6 +2455,14 @@ window.addEventListener("keydown", (event) => {
   heldKeys.add(event.code);
 
   const jumpPressed = event.code === "ArrowUp" || event.code === "Space";
+  if (!event.repeat && !jumpPressed) {
+    const controlFrequency = event.code === "ArrowDown"
+      ? 240
+      : event.code === "ArrowLeft" || event.code === "KeyA"
+        ? 300
+        : 380;
+    playControlSound(controlFrequency);
+  }
   const tutorialBridgeReady = !levels[currentLevelIndex].tutorial || getBridgeState().stable;
   if (jumpPressed && !tutorialBridgeReady) {
     gameMessage.textContent = "No rush—stabilize the bridge first. Jumping unlocks when it is safe.";

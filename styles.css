@@ -684,6 +684,12 @@ canvas {
     radial-gradient(ellipse at 82% 10%, rgb(49 181 174 / 11%), transparent 12rem),
     linear-gradient(145deg, #1d303b, #14242e);
   box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.micrometer-card:focus-within {
+  border-color: #5a9b9b;
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%), 0 0 1rem rgb(70 228 203 / 9%);
 }
 
 .micrometer-heading {
@@ -767,6 +773,7 @@ canvas {
   color: #d7fff4;
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
+  transition: color 140ms ease, text-shadow 140ms ease;
 }
 
 .micrometer-help {
@@ -783,6 +790,12 @@ canvas {
   border-radius: 0.8rem;
   background: linear-gradient(145deg, #1d303b, #14242e);
   box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.polarity-card:focus-within {
+  border-color: #5a9b9b;
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%), 0 0 1rem rgb(70 228 203 / 8%);
 }
 
 .polarity-heading {
@@ -832,6 +845,7 @@ canvas {
   font-size: 0.7rem;
   font-weight: 650;
   line-height: 1.4;
+  transition: color 180ms ease, text-shadow 180ms ease;
 }
 
 .polarity-status[data-state="connected"] {
@@ -897,6 +911,12 @@ canvas {
   border-color: var(--accent);
 }
 
+.polarity-select-button:active,
+.polarity-flip-button:active,
+.button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .polarity-flip-button {
   grid-column: 1 / -1;
   color: #b8c9cd;
@@ -922,6 +942,7 @@ canvas {
   border: 1px solid rgb(128 159 168 / 20%);
   border-radius: 0.55rem;
   background: rgb(9 20 27 / 42%);
+  transition: border-color 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
 }
 
 .bridge-readout {
