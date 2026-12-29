@@ -20,24 +20,35 @@ const levels = [
     obstacles: [],
   },
   {
-    name: "Switchback",
-    width: 8,
-    height: 6,
+    name: "Twin-Lane Relay",
+    width: 10,
+    height: 7,
     start: { x: 0.7 },
-    goal: { x: 7.2, radius: 0.46 },
-    acceleration: 15,
-    maxSpeed: 4.8,
+    goal: { x: 9.15, radius: 0.48 },
+    acceleration: 18,
+    maxSpeed: 5.8,
     gravity: 17,
-    jumpSpeed: 7.4,
-    platforms: [
-      { x1: 0.25, y1: 4.9, x2: 2.35, y2: 4.9 },
-      { x1: 3.15, y1: 4.5, x2: 5.05, y2: 4.5 },
-      { x1: 5.8, y1: 4.9, x2: 7.75, y2: 4.9 },
+    jumpSpeed: 8.1,
+    lanes: [
+      { name: "LOWER LANE", x: 0.35, y: 6.35 },
+      { name: "UPPER LANE", x: 3.05, y: 4.35 },
     ],
-    bridge: { x1: 2.35, y1: 4.9, x2: 3.15, y2: 4.5, calibrationSteps: 125 },
+    platforms: [
+      { x1: 0.25, y1: 5.8, x2: 1.9, y2: 5.8 },
+      { x1: 1.9, y1: 5.8, x2: 2.8, y2: 4.75 },
+      { x1: 2.8, y1: 4.75, x2: 4, y2: 4.75 },
+      { x1: 4.72, y1: 4.75, x2: 6, y2: 4.75 },
+      { x1: 6, y1: 4.75, x2: 6.9, y2: 5.6 },
+      { x1: 6.9, y1: 5.6, x2: 7.35, y2: 5.6 },
+      { x1: 8.05, y1: 5.6, x2: 9.75, y2: 5.6 },
+    ],
+    bridges: [
+      { name: "Upper lane", x1: 4, y1: 4.75, x2: 4.72, y2: 4.75, calibrationSteps: 125 },
+      { name: "Lower lane", x1: 7.35, y1: 5.6, x2: 8.05, y2: 5.6, calibrationSteps: 175 },
+    ],
     obstacles: [
-      { x: 1.65, width: 0.4, height: 0.58 },
-      { x: 4.1, width: 0.45, height: 0.7 },
+      { x: 3.2, width: 0.38, height: 0.5, moving: { range: 0.32, speed: 5.4, phase: 0.4 } },
+      { x: 8.7, width: 0.42, height: 0.52, moving: { range: 0.28, speed: 6.1, phase: 2.1 } },
     ],
   },
   {
@@ -156,6 +167,7 @@ let gameFinished = false;
 let boardLayout;
 let animationFrame = 0;
 let previousFrameTime = 0;
+let elapsedGameTime = 0;
 const heldKeys = new Set();
 let soundsEnabled = true;
 let effectsVolume = 0.35;
@@ -208,6 +220,7 @@ function createLevelMenuOptions() {
 function loadLevel(index) {
   currentLevelIndex = index;
   gameFinished = false;
+  elapsedGameTime = 0;
   if (levels[index].tutorial) {
     tutorialDialMoved = false;
     if (dialAnimationFrame) window.cancelAnimationFrame(dialAnimationFrame);
@@ -230,7 +243,9 @@ function loadLevel(index) {
   levelName.textContent = `Level ${index + 1} · ${levels[index].name}`;
   gameMessage.textContent = levels[index].tutorial
     ? "Take your time; follow the training steps before crossing the bridge."
-    : levels[index].bridge
+    : levels[index].bridges
+      ? "Twin lanes, two targets: match opposite poles, calibrate each bridge, and time your moves around the fast machinery."
+      : levels[index].bridge
     ? "Pair opposite poles and set the micrometer to 1.25 mm to bridge the gap."
     : "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
   nextButton.disabled = true;
@@ -505,37 +520,73 @@ function getPolarityState() {
   };
 }
 
-function getBridgeState(level = levels[currentLevelIndex]) {
-  if (!level.bridge) {
-    return { available: false, stable: false, connected: false, calibrated: false };
+function getBridgeTargets(level = levels[currentLevelIndex]) {
+  return level.bridges || (level.bridge ? [level.bridge] : []);
+}
+
+function getBridgeState(level = levels[currentLevelIndex], bridge) {
+  const targets = getBridgeTargets(level);
+  if (bridge) {
+    const connected = getPolarityState().connected;
+    const calibrated = dialSteps === bridge.calibrationSteps;
+    return { available: true, stable: connected && calibrated, connected, calibrated };
+  }
+  if (targets.length === 0) {
+    return { available: false, stable: false, connected: false, calibrated: false, bridges: [] };
   }
 
-  const connected = getPolarityState().connected;
-  const calibrated = dialSteps === level.bridge.calibrationSteps;
-  return { available: true, stable: connected && calibrated, connected, calibrated };
+  const bridges = targets.map((target) => getBridgeState(level, target));
+  return {
+    available: true,
+    stable: bridges.every((state) => state.stable),
+    connected: bridges.every((state) => state.connected),
+    calibrated: bridges.every((state) => state.calibrated),
+    bridges,
+  };
 }
 
 function updateBridgeStatus() {
   const level = levels[currentLevelIndex];
-  const state = getBridgeState(level);
+  const targets = getBridgeTargets(level);
   let statusText;
   let statusType;
-  if (!state.available) {
+  if (targets.length === 0) {
     bridgeTarget.textContent = "—";
     statusText = "No bridge relay on this level.";
     statusType = "inactive";
-  } else if (state.connected) {
-    const requiredValue = (level.bridge.calibrationSteps * 0.01).toFixed(2);
-    bridgeTarget.textContent = `${requiredValue} mm`;
-    statusText = state.calibrated
-      ? "Bridge stable — the marble can cross."
-      : `Poles paired; set the micrometer to ${requiredValue} mm.`;
-    statusType = state.stable ? "stable" : "unstable";
   } else {
-    const requiredValue = (level.bridge.calibrationSteps * 0.01).toFixed(2);
-    bridgeTarget.textContent = `${requiredValue} mm`;
-    statusText = `Unstable — pair opposite poles and set ${requiredValue} mm.`;
-    statusType = "unstable";
+    const states = targets.map((bridge) => getBridgeState(level, bridge));
+    bridgeTarget.textContent = targets
+      .map((bridge, index) => `${bridge.name || `Bridge ${index + 1}`} ${(bridge.calibrationSteps * 0.01).toFixed(2)} mm`)
+      .join(" · ");
+
+    if (targets.length === 1) {
+      const state = states[0];
+      const requiredValue = (targets[0].calibrationSteps * 0.01).toFixed(2);
+      statusText = state.connected
+        ? state.calibrated
+          ? "Bridge stable — the marble can cross."
+          : `Poles paired; set the micrometer to ${requiredValue} mm.`
+        : `Unstable — pair opposite poles and set ${requiredValue} mm.`;
+      statusType = state.stable ? "stable" : "unstable";
+    } else {
+      const nextBridgeIndex = targets.findIndex((bridge) => marble.x < bridge.x2 + marble.radius);
+      if (nextBridgeIndex === -1) {
+        statusText = "Both bridge spans crossed — continue to the flywheel.";
+        statusType = "stable";
+      } else if (!states[nextBridgeIndex].connected) {
+        statusText = "Pair opposite poles to activate the bridge relays.";
+        statusType = "unstable";
+      } else {
+        const nextBridge = targets[nextBridgeIndex];
+        const nextState = states[nextBridgeIndex];
+        const requiredValue = (nextBridge.calibrationSteps * 0.01).toFixed(2);
+        statusText = nextState.stable
+          ? `${nextBridge.name} stable — time your crossing with the moving machinery.`
+          : `${nextBridge.name}: set the micrometer to ${requiredValue} mm.`;
+        statusType = nextState.stable ? "stable" : states.some((state) => state.stable) ? "connected" : "unstable";
+      }
+    }
   }
   if (bridgeStatus.textContent !== statusText) bridgeStatus.textContent = statusText;
   bridgeStatus.dataset.state = statusType;
@@ -924,8 +975,22 @@ function drawBoard() {
   context.restore();
 
   for (const platform of level.platforms) drawPlatform(platform);
-  if (level.bridge) drawBridge(level.bridge, getBridgeState(level).stable);
-  for (const obstacle of level.obstacles) drawObstacle(obstacle, level);
+  for (const bridge of getBridgeTargets(level)) {
+    drawBridge(bridge, getBridgeState(level, bridge).stable);
+  }
+  if (level.lanes) {
+    context.save();
+    context.fillStyle = "rgb(141 190 194 / 72%)";
+    context.font = `750 ${Math.max(8, unit * 0.12)}px system-ui, sans-serif`;
+    for (const lane of level.lanes) {
+      context.fillText(lane.name, left + lane.x * unit, top + lane.y * unit);
+    }
+    context.restore();
+  }
+  for (const obstacle of level.obstacles) {
+    if (obstacle.moving) drawObstacleMotionTrack(obstacle, level);
+    drawObstacle(obstacle, level);
+  }
 
   const goalSurface = getSurfaceY(level, level.goal.x);
   if (goalSurface !== null) {
@@ -1052,14 +1117,13 @@ function drawBridge(bridge, stable) {
 }
 
 function drawObstacle(obstacle, level) {
-  const surfaceY = getSurfaceY(level, obstacle.x + obstacle.width / 2);
-  if (surfaceY === null) return;
-
   const { left, top, unit } = boardLayout;
-  const x = left + obstacle.x * unit;
-  const y = top + (surfaceY - obstacle.height) * unit;
-  const width = obstacle.width * unit;
-  const height = obstacle.height * unit;
+  const bounds = getObstacleBounds(obstacle, level);
+  if (!bounds) return;
+  const x = left + bounds.x * unit;
+  const y = top + bounds.y * unit;
+  const width = bounds.width * unit;
+  const height = bounds.height * unit;
   const obstacleGradient = context.createLinearGradient(x, y, x + width, y + height);
   obstacleGradient.addColorStop(0, "#cf995d");
   obstacleGradient.addColorStop(0.2, "#5e6060");
@@ -1077,6 +1141,43 @@ function drawObstacle(obstacle, level) {
   context.fillStyle = "#e0ab67";
   context.fillRect(x + width * 0.2, y + height * 0.42, width * 0.6, Math.max(2, unit * 0.035));
   drawBolts(x, y, width, height, Math.max(1.5, unit * 0.035));
+}
+
+function drawObstacleMotionTrack(obstacle, level) {
+  const { left, top, unit } = boardLayout;
+  const surfaceY = getSurfaceY(level, obstacle.x + obstacle.width / 2);
+  if (surfaceY === null) return;
+
+  const range = obstacle.moving.range;
+  const startX = left + (obstacle.x - range) * unit;
+  const endX = left + (obstacle.x + obstacle.width + range) * unit;
+  const trackY = top + (surfaceY + 0.14) * unit;
+  context.save();
+  context.setLineDash([unit * 0.08, unit * 0.07]);
+  context.strokeStyle = "rgb(255 184 112 / 52%)";
+  context.lineWidth = Math.max(1, unit * 0.025);
+  context.beginPath();
+  context.moveTo(startX, trackY);
+  context.lineTo(endX, trackY);
+  context.stroke();
+  context.setLineDash([]);
+  context.restore();
+}
+
+function getObstacleBounds(obstacle, level) {
+  const moving = obstacle.moving;
+  const angle = moving ? elapsedGameTime * moving.speed + moving.phase : 0;
+  const x = obstacle.x + (moving ? Math.sin(angle) * moving.range : 0);
+  const surfaceY = getSurfaceY(level, x + obstacle.width / 2);
+  if (surfaceY === null) return null;
+
+  return {
+    x,
+    y: surfaceY - obstacle.height,
+    width: obstacle.width,
+    height: obstacle.height,
+    velocityX: moving ? Math.cos(angle) * moving.range * moving.speed : 0,
+  };
 }
 
 function drawMarble() {
@@ -1156,6 +1257,7 @@ function updatePhysics(deltaTime) {
   for (let step = 0; step < substepCount; step += 1) {
     const previousX = marble.x;
     const previousY = marble.y;
+    elapsedGameTime += substep;
 
     if (direction !== 0) {
       marble.velocityX += direction * level.acceleration * substep;
@@ -1206,35 +1308,39 @@ function resolveWorldBounds(level) {
   }
 }
 
-function applyCollisionResponse(normalX, normalY, penetration, restitution, friction) {
+function applyCollisionResponse(normalX, normalY, penetration, restitution, friction, surfaceVelocityX = 0, surfaceVelocityY = 0) {
   marble.x += normalX * penetration;
   marble.y += normalY * penetration;
 
-  const normalVelocity = marble.velocityX * normalX + marble.velocityY * normalY;
+  const relativeVelocityX = marble.velocityX - surfaceVelocityX;
+  const relativeVelocityY = marble.velocityY - surfaceVelocityY;
+  const normalVelocity = relativeVelocityX * normalX + relativeVelocityY * normalY;
   if (normalVelocity >= 0) return;
 
   const normalImpulse = -(1 + restitution) * normalVelocity;
-  marble.velocityX += normalImpulse * normalX;
-  marble.velocityY += normalImpulse * normalY;
+  let adjustedVelocityX = relativeVelocityX + normalImpulse * normalX;
+  let adjustedVelocityY = relativeVelocityY + normalImpulse * normalY;
 
   const tangentX = -normalY;
   const tangentY = normalX;
-  const tangentVelocity = marble.velocityX * tangentX + marble.velocityY * tangentY;
+  const tangentVelocity = adjustedVelocityX * tangentX + adjustedVelocityY * tangentY;
   const frictionImpulse = Math.min(Math.abs(tangentVelocity), friction * normalImpulse);
   const frictionDirection = Math.sign(tangentVelocity);
-  marble.velocityX -= frictionDirection * frictionImpulse * tangentX;
-  marble.velocityY -= frictionDirection * frictionImpulse * tangentY;
+  adjustedVelocityX -= frictionDirection * frictionImpulse * tangentX;
+  adjustedVelocityY -= frictionDirection * frictionImpulse * tangentY;
+  marble.velocityX = adjustedVelocityX + surfaceVelocityX;
+  marble.velocityY = adjustedVelocityY + surfaceVelocityY;
 }
 
 function resolveObstacleCollisions(level) {
   for (const obstacle of level.obstacles) {
-    const surfaceY = getSurfaceY(level, obstacle.x + obstacle.width / 2);
-    if (surfaceY === null) continue;
+    const bounds = getObstacleBounds(obstacle, level);
+    if (!bounds) continue;
 
-    const left = obstacle.x;
-    const right = obstacle.x + obstacle.width;
-    const top = surfaceY - obstacle.height;
-    const bottom = surfaceY;
+    const left = bounds.x;
+    const right = bounds.x + bounds.width;
+    const top = bounds.y;
+    const bottom = bounds.y + bounds.height;
     const nearestX = Math.max(left, Math.min(right, marble.x));
     const nearestY = Math.max(top, Math.min(bottom, marble.y));
     let normalX = marble.x - nearestX;
@@ -1258,14 +1364,16 @@ function resolveObstacleCollisions(level) {
       normalY /= distance;
     }
 
-    applyCollisionResponse(normalX, normalY, marble.radius - distance, 0.32, 0.24);
+    applyCollisionResponse(normalX, normalY, marble.radius - distance, 0.32, 0.24, bounds.velocityX);
     if (normalY < -0.5) marble.onGround = true;
   }
 }
 
 function resolvePlatformCollisions(level, previousX, previousY) {
-  const platforms = getBridgeState(level).stable
-    ? [...level.platforms, level.bridge]
+  const stableBridges = getBridgeTargets(level)
+    .filter((bridge) => getBridgeState(level, bridge).stable);
+  const platforms = stableBridges.length > 0
+    ? [...level.platforms, ...stableBridges]
     : level.platforms;
   for (const platform of platforms) {
     const lineX = platform.x2 - platform.x1;

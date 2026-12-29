@@ -802,9 +802,13 @@ canvas {
 }
 
 .bridge-readout strong {
+  max-width: 70%;
   color: #d7fff4;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: right;
+  white-space: normal;
 }
 
 .bridge-relay p {
@@ -822,6 +826,10 @@ canvas {
 
 .bridge-relay[data-state="stable"] p {
   color: #7ff2dc;
+}
+
+.bridge-relay[data-state="connected"] p {
+  color: #8edbe9;
 }
 
 .bridge-relay[data-state="unstable"] p {
