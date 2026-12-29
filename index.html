@@ -97,6 +97,52 @@
           </div>
         </header>
 
+        <section class="game-hud" aria-label="Game HUD">
+          <div class="hud-metrics">
+            <div class="hud-metric">
+              <span>Level</span>
+              <strong id="hud-level">Level 1</strong>
+            </div>
+            <div class="hud-metric">
+              <span>Score</span>
+              <strong id="hud-score" title="100 points per new board unit and 1,000 for each first-time level completion.">0</strong>
+            </div>
+            <div class="hud-metric">
+              <span>Timer</span>
+              <strong id="hud-timer">00:00</strong>
+            </div>
+            <div class="hud-metric hud-calibration">
+              <span>Calibration</span>
+              <div class="hud-calibration-value">
+                <strong id="hud-calibration-value">—</strong>
+                <small id="hud-calibration-target">No bridge target</small>
+              </div>
+              <progress id="hud-calibration-progress" max="100" value="0" aria-label="Calibration accuracy">0%</progress>
+            </div>
+            <div class="hud-metric" id="hud-bridge" data-state="inactive">
+              <span>Bridge stability</span>
+              <strong id="hud-bridge-value">—</strong>
+              <small id="hud-bridge-target">No active bridge</small>
+            </div>
+            <div class="hud-metric" id="hud-marble" data-state="resting">
+              <span>Marble status</span>
+              <strong id="hud-marble-value">RESTING</strong>
+            </div>
+            <div class="hud-metric hud-polarity" id="hud-polarity" data-state="unpaired">
+              <span>Polarity</span>
+              <div class="hud-polarity-values">
+                <strong class="hud-polarity-sign is-positive" id="hud-polarity-a">+</strong>
+                <span aria-hidden="true">↔</span>
+                <strong class="hud-polarity-sign is-negative" id="hud-polarity-b">−</strong>
+              </div>
+              <small id="hud-polarity-status">Unpaired</small>
+            </div>
+          </div>
+          <p class="message hud-message" id="game-message" aria-live="polite">
+            Use ←/→ or A/D to roll. Press ↑ or Space to jump.
+          </p>
+        </section>
+
         <section class="game-layout" aria-label="Game board">
           <div class="board-frame">
             <canvas
@@ -212,10 +258,6 @@
                 <strong id="game-status">Ready</strong>
               </div>
             </div>
-
-            <p class="message" id="game-message" aria-live="polite">
-              Use ←/→ or A/D to roll. Press ↑ or Space to jump.
-            </p>
 
             <div class="panel-actions">
               <button class="button button-secondary" id="reset-button" type="button">

@@ -225,6 +225,21 @@ const soundVolume = document.querySelector("#sound-volume");
 const volumeValue = document.querySelector("#volume-value");
 const progressNotice = document.querySelector("#progress-notice");
 const progressStorageKey = "flywheel-coil-challenge-progress-v1";
+const hudLevel = document.querySelector("#hud-level");
+const hudScore = document.querySelector("#hud-score");
+const hudTimer = document.querySelector("#hud-timer");
+const hudCalibrationValue = document.querySelector("#hud-calibration-value");
+const hudCalibrationTarget = document.querySelector("#hud-calibration-target");
+const hudCalibrationProgress = document.querySelector("#hud-calibration-progress");
+const hudBridge = document.querySelector("#hud-bridge");
+const hudBridgeValue = document.querySelector("#hud-bridge-value");
+const hudBridgeTarget = document.querySelector("#hud-bridge-target");
+const hudMarble = document.querySelector("#hud-marble");
+const hudMarbleValue = document.querySelector("#hud-marble-value");
+const hudPolarity = document.querySelector("#hud-polarity");
+const hudPolarityA = document.querySelector("#hud-polarity-a");
+const hudPolarityB = document.querySelector("#hud-polarity-b");
+const hudPolarityStatus = document.querySelector("#hud-polarity-status");
 
 let currentLevelIndex = 0;
 let marble;
@@ -253,6 +268,8 @@ let selectedPolarityBlock = 0;
 let draggingPolarityBlock = false;
 let polarityAnimationFrame = 0;
 let levelProgress = { unlockedThrough: 0, completedLevels: [] };
+let score = 0;
+const highestScoringX = levels.map((level) => level.start.x);
 
 function setProgressNotice(message, isError = false) {
   progressNotice.textContent = message;
@@ -332,6 +349,8 @@ function updateProgressOptions() {
 }
 
 function recordLevelCompletion(index) {
+  const firstCompletion = !levelProgress.completedLevels.includes(index);
+  if (firstCompletion) score += 1000;
   const completedLevels = [...new Set([...levelProgress.completedLevels, index])].sort((a, b) => a - b);
   const nextProgress = {
     unlockedThrough: Math.max(levelProgress.unlockedThrough, Math.min(index + 1, levels.length - 1)),
@@ -488,7 +507,109 @@ function updatePanel() {
   gameStatus.textContent = gameFinished ? "Complete" : "In play";
   nextButton.disabled = !gameFinished || currentLevelIndex === levels.length - 1;
   updateBridgeStatus();
+  updateHud();
   updateTutorial();
+}
+
+function updateHudAttribute(element, name, value) {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+function updateHud() {
+  const level = levels[currentLevelIndex];
+  if (marble.x > highestScoringX[currentLevelIndex]) {
+    score += Math.floor((marble.x - highestScoringX[currentLevelIndex]) * 100);
+    highestScoringX[currentLevelIndex] = marble.x;
+  }
+
+  const levelText = `Level ${String(currentLevelIndex + 1).padStart(2, "0")} · ${level.name}`;
+  if (hudLevel.textContent !== levelText) hudLevel.textContent = levelText;
+  const scoreText = score.toLocaleString("en-US");
+  if (hudScore.textContent !== scoreText) hudScore.textContent = scoreText;
+
+  const totalSeconds = Math.floor(elapsedGameTime);
+  const timerText = `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+  if (hudTimer.textContent !== timerText) hudTimer.textContent = timerText;
+
+  const bridgeTargets = getBridgeTargets(level);
+  const activeBridge = getNextBridgeTarget(level);
+  if (activeBridge) {
+    const maxDeviation = Math.max(activeBridge.calibrationSteps, 250 - activeBridge.calibrationSteps);
+    const deviation = Math.abs(dialSteps - activeBridge.calibrationSteps);
+    const percentage = Math.max(0, Math.round((1 - deviation / maxDeviation) * 100));
+    const valueText = `${percentage}%`;
+    const targetText = `${activeBridge.name ? `${activeBridge.name} · ` : ""}Target ${(activeBridge.calibrationSteps * 0.01).toFixed(2)} mm`;
+    if (hudCalibrationValue.textContent !== valueText) hudCalibrationValue.textContent = valueText;
+    if (hudCalibrationTarget.textContent !== targetText) hudCalibrationTarget.textContent = targetText;
+    if (hudCalibrationProgress.value !== percentage) hudCalibrationProgress.value = percentage;
+    if (hudCalibrationProgress.textContent !== valueText) hudCalibrationProgress.textContent = valueText;
+    updateHudAttribute(hudCalibrationProgress, "aria-label", `Calibration accuracy for ${activeBridge.name || "bridge"}: ${percentage}%`);
+  } else {
+    const completedRoute = bridgeTargets.length > 0;
+    const valueText = completedRoute ? "100%" : "—";
+    const targetText = completedRoute ? "Route clear" : "No bridge target";
+    if (hudCalibrationValue.textContent !== valueText) hudCalibrationValue.textContent = valueText;
+    if (hudCalibrationTarget.textContent !== targetText) hudCalibrationTarget.textContent = targetText;
+    const progressValue = completedRoute ? 100 : 0;
+    if (hudCalibrationProgress.value !== progressValue) hudCalibrationProgress.value = progressValue;
+    if (hudCalibrationProgress.textContent !== valueText) hudCalibrationProgress.textContent = valueText;
+    updateHudAttribute(hudCalibrationProgress, "aria-label", completedRoute ? "Bridge route complete" : "No bridge target");
+  }
+
+  if (activeBridge) {
+    const state = getBridgeState(level, activeBridge);
+    const statusText = state.stable
+      ? "STABLE"
+      : state.surgeActive || state.pressureHigh
+        ? "SPIKE"
+        : state.connected
+          ? "CALIBRATE"
+          : "UNPAIRED";
+    const stateValue = state.stable
+      ? "stable"
+      : state.surgeActive || state.pressureHigh
+        ? "warning"
+        : "unstable";
+    const bridgeName = activeBridge.name || `Bridge ${bridgeTargets.indexOf(activeBridge) + 1}`;
+    const targetText = `${bridgeName} · ${(activeBridge.calibrationSteps * 0.01).toFixed(2)} mm`;
+    if (hudBridgeValue.textContent !== statusText) hudBridgeValue.textContent = statusText;
+    if (hudBridgeTarget.textContent !== targetText) hudBridgeTarget.textContent = targetText;
+    updateHudAttribute(hudBridge, "data-state", stateValue);
+  } else {
+    const statusText = bridgeTargets.length > 0 ? "CLEARED" : "N/A";
+    const targetText = bridgeTargets.length > 0 ? "No bridge ahead" : "No bridge on this level";
+    if (hudBridgeValue.textContent !== statusText) hudBridgeValue.textContent = statusText;
+    if (hudBridgeTarget.textContent !== targetText) hudBridgeTarget.textContent = targetText;
+    updateHudAttribute(hudBridge, "data-state", bridgeTargets.length > 0 ? "stable" : "inactive");
+  }
+
+  const marbleStatus = gameFinished
+    ? "COMPLETE"
+    : !marble.onGround
+      ? "AIRBORNE"
+      : Math.abs(marble.velocityX) > 0.12
+        ? "ROLLING"
+        : "RESTING";
+  const marbleState = gameFinished
+    ? "complete"
+    : !marble.onGround
+      ? "airborne"
+      : Math.abs(marble.velocityX) > 0.12
+        ? "moving"
+        : "resting";
+  if (hudMarbleValue.textContent !== marbleStatus) hudMarbleValue.textContent = marbleStatus;
+  updateHudAttribute(hudMarble, "data-state", marbleState);
+
+  const polarityState = getPolarityState();
+  const polarityA = polarityBlocks[0].polarity > 0 ? "+" : "−";
+  const polarityB = polarityBlocks[1].polarity > 0 ? "+" : "−";
+  if (hudPolarityA.textContent !== polarityA) hudPolarityA.textContent = polarityA;
+  if (hudPolarityB.textContent !== polarityB) hudPolarityB.textContent = polarityB;
+  updateHudAttribute(hudPolarityA, "class", `hud-polarity-sign ${polarityBlocks[0].polarity > 0 ? "is-positive" : "is-negative"}`);
+  updateHudAttribute(hudPolarityB, "class", `hud-polarity-sign ${polarityBlocks[1].polarity > 0 ? "is-positive" : "is-negative"}`);
+  const polarityStatus = polarityState.connected ? "LINKED" : polarityState.repelling ? "REPELLING" : "UNPAIRED";
+  if (hudPolarityStatus.textContent !== polarityStatus) hudPolarityStatus.textContent = polarityStatus;
+  updateHudAttribute(hudPolarity, "data-state", polarityState.connected ? "connected" : polarityState.repelling ? "repelling" : "unpaired");
 }
 
 function updateDialReadout() {
@@ -707,6 +828,26 @@ function getBridgeTargets(level = levels[currentLevelIndex]) {
   return level.bridges || (level.bridge ? [level.bridge] : []);
 }
 
+function getCurrentLane(level) {
+  if (!level.finalChallenge) return null;
+  const marbleSurfaceY = marble.y + marble.radius;
+  return level.lanes.reduce((closest, lane) => (
+    Math.abs(lane.surfaceY - marbleSurfaceY) < Math.abs(closest.surfaceY - marbleSurfaceY)
+      ? lane
+      : closest
+  ));
+}
+
+function getRouteBridgeTargets(level, targets = getBridgeTargets(level)) {
+  const currentLane = getCurrentLane(level);
+  return currentLane ? targets.filter((bridge) => bridge.lane === currentLane.route) : targets;
+}
+
+function getNextBridgeTarget(level = levels[currentLevelIndex]) {
+  return getRouteBridgeTargets(level)
+    .find((bridge) => marble.x < bridge.x2 + marble.radius) || null;
+}
+
 function getBackspinState(level = levels[currentLevelIndex]) {
   const backspin = level.backspin;
   if (!backspin) return { active: false, warning: false, secondsUntil: Infinity };
@@ -848,17 +989,8 @@ function updateBridgeStatus() {
         : `Unstable — pair opposite poles and set ${requiredValue} mm.`;
       statusType = state.stable ? "stable" : "unstable";
     } else {
-      const marbleSurfaceY = marble.y + marble.radius;
-      const activeLane = level.finalChallenge
-        ? level.lanes.reduce((closest, lane) => (
-          Math.abs(lane.surfaceY - marbleSurfaceY) < Math.abs(closest.surfaceY - marbleSurfaceY)
-            ? lane
-            : closest
-        ))
-        : null;
-      const routeTargets = activeLane
-        ? targets.filter((bridge) => bridge.lane === activeLane.route)
-        : targets;
+      const activeLane = getCurrentLane(level);
+      const routeTargets = getRouteBridgeTargets(level, targets);
       const routeStates = routeTargets.map((bridge) => getBridgeState(level, bridge));
       const nextBridgeIndex = routeTargets.findIndex((bridge) => marble.x < bridge.x2 + marble.radius);
       if (nextBridgeIndex === -1) {
@@ -2304,6 +2436,7 @@ micrometerResizeObserver.observe(micrometerCanvas);
 const polarityResizeObserver = new ResizeObserver(renderPolarityScene);
 polarityResizeObserver.observe(polarityCanvas);
 levelProgress = loadProgress();
+score = levelProgress.completedLevels.length * 1000;
 createLevelOptions();
 createLevelMenuOptions();
 updateProgressOptions();

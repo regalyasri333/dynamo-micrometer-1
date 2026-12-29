@@ -433,6 +433,143 @@ select {
   padding-bottom: 1.4rem;
 }
 
+.game-hud {
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #334956;
+  border-radius: 0.9rem;
+  background: linear-gradient(120deg, rgb(24 42 53 / 96%), rgb(19 33 43 / 94%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+}
+
+.hud-metrics {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.hud-metric {
+  display: grid;
+  min-width: 0;
+  min-height: 4.25rem;
+  align-content: center;
+  gap: 0.28rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #304652;
+  border-radius: 0.65rem;
+  background: rgb(10 23 31 / 58%);
+}
+
+.hud-metric > span {
+  color: var(--muted);
+  font-size: 0.61rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hud-metric > strong {
+  overflow: hidden;
+  color: #e8f4f4;
+  font-size: clamp(0.82rem, 1.2vw, 1.02rem);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-metric > small,
+.hud-calibration-value small {
+  overflow: hidden;
+  color: #93aab3;
+  font-size: 0.64rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-metric[data-state="stable"],
+.hud-polarity[data-state="connected"] {
+  border-color: rgb(85 214 190 / 62%);
+}
+
+.hud-metric[data-state="warning"],
+.hud-polarity[data-state="repelling"] {
+  border-color: rgb(255 176 112 / 72%);
+}
+
+.hud-metric[data-state="unstable"] {
+  border-color: rgb(255 112 102 / 58%);
+}
+
+.hud-metric[data-state="airborne"] {
+  border-color: rgb(255 208 120 / 60%);
+}
+
+.hud-calibration-value {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.hud-calibration-value strong {
+  color: #82e8d2;
+  font-size: 0.95rem;
+}
+
+.hud-calibration-value small {
+  text-align: right;
+}
+
+.hud-calibration progress {
+  width: 100%;
+  height: 0.35rem;
+  accent-color: #55d6be;
+}
+
+.hud-polarity-values {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #9aabba;
+}
+
+.hud-polarity-sign {
+  display: grid;
+  width: 1.45rem;
+  height: 1.45rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.86rem;
+}
+
+.hud-polarity-sign.is-positive {
+  color: #75c9ff;
+}
+
+.hud-polarity-sign.is-negative {
+  color: #ff887d;
+}
+
+.hud-polarity[data-state="connected"] #hud-polarity-status {
+  color: #73e5ce;
+}
+
+.hud-polarity[data-state="repelling"] #hud-polarity-status {
+  color: #ffd078;
+}
+
+.game-hud .hud-message {
+  min-height: 0;
+  margin: 0.65rem 0 0;
+  padding: 0.55rem 0.7rem;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 0.45rem 0.45rem 0;
+  background: rgb(8 20 27 / 42%);
+  font-size: 0.8rem;
+}
+
 .eyebrow {
   margin: 0 0 0.4rem;
   color: var(--accent);
@@ -1120,6 +1257,10 @@ footer {
     align-items: center;
   }
 
+  .hud-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .game-top-actions {
     align-items: center;
   }
@@ -1218,6 +1359,10 @@ footer {
   .topbar {
     align-items: start;
     flex-direction: column;
+  }
+
+  .hud-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .level-picker {
