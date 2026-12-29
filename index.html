@@ -118,6 +118,35 @@
               build momentum on slopes and reach the flywheel.
             </p>
 
+            <section class="micrometer-card" aria-labelledby="micrometer-title">
+              <div class="micrometer-heading">
+                <div>
+                  <p class="eyebrow">Flywheel coil</p>
+                  <h3 id="micrometer-title">Micrometer</h3>
+                </div>
+                <span class="instrument-ready"><i></i>READY</span>
+              </div>
+              <canvas
+                id="micrometer-canvas"
+                tabindex="0"
+                aria-label="Rotating micrometer dial. Drag clockwise or counterclockwise, or focus and use left and right arrows or A and D."
+              >
+                Your browser does not support the HTML canvas element.
+              </canvas>
+              <div class="micrometer-readings" aria-live="polite">
+                <div>
+                  <span>Dial position</span>
+                  <strong id="dial-position">00 / 25</strong>
+                  <small id="dial-revolutions">0 full turns</small>
+                </div>
+                <div>
+                  <span>Calibration</span>
+                  <strong id="calibration-value">0.00 mm</strong>
+                </div>
+              </div>
+              <p class="micrometer-help">25 divisions / turn · 0.01 mm per step. Drag or use ←/→ or A/D; Shift = 5.</p>
+            </section>
+
             <div class="stats" aria-live="polite">
               <div class="stat">
                 <span class="stat-label">Speed</span>

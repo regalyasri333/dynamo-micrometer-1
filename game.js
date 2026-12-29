@@ -122,6 +122,11 @@ const gameMessage = document.querySelector("#game-message");
 const resetButton = document.querySelector("#reset-button");
 const nextButton = document.querySelector("#next-button");
 const boardFrame = document.querySelector(".board-frame");
+const micrometerCanvas = document.querySelector("#micrometer-canvas");
+const micrometerContext = micrometerCanvas.getContext("2d");
+const dialPositionText = document.querySelector("#dial-position");
+const dialRevolutionsText = document.querySelector("#dial-revolutions");
+const calibrationValueText = document.querySelector("#calibration-value");
 const startMenu = document.querySelector("#start-menu");
 const gameScreen = document.querySelector("#game-screen");
 const levelOptions = document.querySelector("#level-options");
@@ -143,6 +148,12 @@ const heldKeys = new Set();
 let soundsEnabled = true;
 let effectsVolume = 0.35;
 let audioContext;
+let dialSteps = 0;
+let dialVisualSteps = 0;
+let dialAnimationFrame = 0;
+let draggingDial = false;
+let lastDialAngle = 0;
+let dialDragRemainder = 0;
 
 function createLevelOptions() {
   levels.forEach((level, index) => {
@@ -194,6 +205,7 @@ function startGame(index) {
   canvas.focus({ preventScroll: true });
   previousFrameTime = 0;
   window.requestAnimationFrame(drawBoard);
+  window.requestAnimationFrame(drawMicrometer);
   startPhysicsLoop();
   playTone(520, 0.12);
 }
@@ -232,6 +244,201 @@ function updatePanel() {
   speedValue.textContent = Math.abs(marble.velocityX).toFixed(1);
   gameStatus.textContent = gameFinished ? "Complete" : "In play";
   nextButton.disabled = !gameFinished || currentLevelIndex === levels.length - 1;
+}
+
+function updateDialReadout() {
+  const dialPosition = dialSteps % 25;
+  const revolutions = Math.floor(dialSteps / 25);
+  dialPositionText.textContent = `${String(dialPosition).padStart(2, "0")} / 25`;
+  dialRevolutionsText.textContent = `${revolutions} full ${revolutions === 1 ? "turn" : "turns"}`;
+  calibrationValueText.textContent = `${(dialSteps * 0.01).toFixed(2)} mm`;
+}
+
+function changeDial(stepChange) {
+  const nextPosition = Math.max(0, Math.min(250, dialSteps + stepChange));
+  if (nextPosition === dialSteps) return;
+
+  dialSteps = nextPosition;
+  updateDialReadout();
+  playTone(300 + (dialSteps % 25) * 12, 0.05);
+  if (!dialAnimationFrame) dialAnimationFrame = window.requestAnimationFrame(animateDial);
+}
+
+function animateDial() {
+  const difference = dialSteps - dialVisualSteps;
+  if (Math.abs(difference) < 0.01) {
+    dialVisualSteps = dialSteps;
+    dialAnimationFrame = 0;
+    drawMicrometer();
+    return;
+  }
+
+  dialVisualSteps += difference * 0.22;
+  drawMicrometer();
+  dialAnimationFrame = window.requestAnimationFrame(animateDial);
+}
+
+function drawMicrometer() {
+  if (gameScreen.classList.contains("is-hidden")) return;
+  const bounds = micrometerCanvas.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) return;
+
+  const pixelRatio = window.devicePixelRatio || 1;
+  const width = bounds.width;
+  const height = bounds.height;
+  const pixelWidth = Math.round(width * pixelRatio);
+  const pixelHeight = Math.round(height * pixelRatio);
+  if (micrometerCanvas.width !== pixelWidth || micrometerCanvas.height !== pixelHeight) {
+    micrometerCanvas.width = pixelWidth;
+    micrometerCanvas.height = pixelHeight;
+  }
+  micrometerContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  micrometerContext.clearRect(0, 0, width, height);
+
+  const centerY = height * 0.5;
+  const dialX = width * 0.79;
+  const radius = Math.min(height * 0.33, width * 0.135);
+  const screwTravel = Math.min(width * 0.09, height * 0.18) * (dialVisualSteps / 250);
+  const spindleX = width * 0.39 - screwTravel;
+
+  micrometerContext.fillStyle = "rgb(5 15 21 / 48%)";
+  micrometerContext.beginPath();
+  micrometerContext.roundRect(2, 2, width - 4, height - 4, 9);
+  micrometerContext.fill();
+
+  micrometerContext.beginPath();
+  micrometerContext.moveTo(width * 0.16, height * 0.31);
+  micrometerContext.lineTo(width * 0.16, height * 0.68);
+  micrometerContext.quadraticCurveTo(width * 0.16, height * 0.83, width * 0.31, height * 0.83);
+  micrometerContext.lineTo(width * 0.48, height * 0.83);
+  micrometerContext.lineWidth = height * 0.12;
+  micrometerContext.lineCap = "round";
+  micrometerContext.strokeStyle = "#263b46";
+  micrometerContext.stroke();
+  micrometerContext.lineWidth = height * 0.075;
+  micrometerContext.strokeStyle = "#72858b";
+  micrometerContext.stroke();
+  micrometerContext.lineCap = "butt";
+
+  const beamGradient = micrometerContext.createLinearGradient(0, centerY - 7, 0, centerY + 7);
+  beamGradient.addColorStop(0, "#c2cdcc");
+  beamGradient.addColorStop(0.45, "#647880");
+  beamGradient.addColorStop(1, "#263944");
+  micrometerContext.fillStyle = beamGradient;
+  micrometerContext.fillRect(width * 0.2, centerY - height * 0.075, dialX - width * 0.2, height * 0.15);
+  micrometerContext.fillStyle = "#d1d9d5";
+  micrometerContext.fillRect(width * 0.2, centerY - height * 0.075, dialX - width * 0.2, 2);
+
+  micrometerContext.fillStyle = "#abb7b8";
+  micrometerContext.fillRect(width * 0.22, centerY - height * 0.16, width * 0.045, height * 0.32);
+  micrometerContext.fillStyle = "#263b45";
+  micrometerContext.fillRect(width * 0.25, centerY - height * 0.1, width * 0.025, height * 0.2);
+
+  const spindleGradient = micrometerContext.createLinearGradient(0, centerY - 5, 0, centerY + 5);
+  spindleGradient.addColorStop(0, "#e0e5df");
+  spindleGradient.addColorStop(0.5, "#84979b");
+  spindleGradient.addColorStop(1, "#384d58");
+  micrometerContext.fillStyle = spindleGradient;
+  micrometerContext.fillRect(spindleX, centerY - height * 0.052, dialX - radius * 0.68 - spindleX, height * 0.104);
+  micrometerContext.fillStyle = "#e3ece8";
+  micrometerContext.fillRect(spindleX, centerY - height * 0.09, Math.max(2, width * 0.012), height * 0.18);
+
+  const sleeveX = width * 0.54;
+  micrometerContext.strokeStyle = "rgb(15 31 39 / 80%)";
+  micrometerContext.lineWidth = 1;
+  for (let mark = 0; mark < 7; mark += 1) {
+    const markX = sleeveX + mark * width * 0.014;
+    micrometerContext.beginPath();
+    micrometerContext.moveTo(markX, centerY - height * 0.065);
+    micrometerContext.lineTo(markX, centerY - (mark % 2 === 0 ? height * 0.02 : height * 0.035));
+    micrometerContext.stroke();
+  }
+
+  const thimbleGradient = micrometerContext.createLinearGradient(0, centerY - height * 0.18, 0, centerY + height * 0.18);
+  thimbleGradient.addColorStop(0, "#c0ccca");
+  thimbleGradient.addColorStop(0.25, "#596f78");
+  thimbleGradient.addColorStop(0.76, "#334952");
+  thimbleGradient.addColorStop(1, "#9aa9aa");
+  micrometerContext.fillStyle = thimbleGradient;
+  micrometerContext.beginPath();
+  micrometerContext.roundRect(dialX - radius * 0.78, centerY - height * 0.16, radius * 0.62, height * 0.32, 5);
+  micrometerContext.fill();
+  micrometerContext.strokeStyle = "#cad4d1";
+  micrometerContext.stroke();
+
+  drawMicrometerDial(dialX, centerY, radius, dialVisualSteps);
+
+  micrometerContext.fillStyle = "#87989c";
+  micrometerContext.beginPath();
+  micrometerContext.roundRect(width * 0.95, centerY - height * 0.12, width * 0.035, height * 0.24, 4);
+  micrometerContext.fill();
+  micrometerContext.strokeStyle = "#c2cfcc";
+  micrometerContext.stroke();
+}
+
+function drawMicrometerDial(x, y, radius, position) {
+  micrometerContext.save();
+  micrometerContext.shadowColor = "#48d9cb";
+  micrometerContext.shadowBlur = radius * 0.55;
+  micrometerContext.beginPath();
+  micrometerContext.arc(x, y, radius, 0, Math.PI * 2);
+  const faceGradient = micrometerContext.createRadialGradient(x - radius * 0.3, y - radius * 0.35, 1, x, y, radius);
+  faceGradient.addColorStop(0, "#536e76");
+  faceGradient.addColorStop(0.72, "#263e48");
+  faceGradient.addColorStop(1, "#142630");
+  micrometerContext.fillStyle = faceGradient;
+  micrometerContext.fill();
+  micrometerContext.shadowBlur = 0;
+  micrometerContext.strokeStyle = "#a9bbb9";
+  micrometerContext.lineWidth = Math.max(2, radius * 0.11);
+  micrometerContext.stroke();
+
+  micrometerContext.save();
+  micrometerContext.translate(x, y);
+  micrometerContext.rotate(position * Math.PI * 2 / 25);
+  for (let tick = 0; tick < 25; tick += 1) {
+    const angle = -Math.PI / 2 + tick * Math.PI * 2 / 25;
+    const major = tick % 5 === 0;
+    const outerRadius = radius * 0.82;
+    const innerRadius = radius * (major ? 0.58 : 0.68);
+    micrometerContext.beginPath();
+    micrometerContext.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+    micrometerContext.lineTo(Math.cos(angle) * outerRadius, Math.sin(angle) * outerRadius);
+    micrometerContext.strokeStyle = major ? "#d9e7e1" : "#91aaa9";
+    micrometerContext.lineWidth = major ? 1.8 : 1;
+    micrometerContext.stroke();
+
+    if (major) {
+      const labelRadius = radius * 0.43;
+      micrometerContext.fillStyle = "#e1ece5";
+      micrometerContext.font = `700 ${Math.max(7, radius * 0.17)}px system-ui, sans-serif`;
+      micrometerContext.textAlign = "center";
+      micrometerContext.textBaseline = "middle";
+      micrometerContext.fillText(String((25 - tick) % 25).padStart(2, "0"), Math.cos(angle) * labelRadius, Math.sin(angle) * labelRadius);
+    }
+  }
+  micrometerContext.restore();
+
+  micrometerContext.beginPath();
+  micrometerContext.moveTo(x, y);
+  micrometerContext.lineTo(x, y - radius * 0.72);
+  micrometerContext.strokeStyle = "#5ce8d2";
+  micrometerContext.lineWidth = Math.max(1.5, radius * 0.055);
+  micrometerContext.stroke();
+
+  micrometerContext.beginPath();
+  micrometerContext.moveTo(x, y - radius * 1.02);
+  micrometerContext.lineTo(x - radius * 0.11, y - radius * 0.82);
+  micrometerContext.lineTo(x + radius * 0.11, y - radius * 0.82);
+  micrometerContext.closePath();
+  micrometerContext.fillStyle = "#64ead4";
+  micrometerContext.fill();
+
+  micrometerContext.beginPath();
+  micrometerContext.arc(x, y, radius * 0.16, 0, Math.PI * 2);
+  micrometerContext.fillStyle = "#b9fff0";
+  micrometerContext.fill();
+  micrometerContext.restore();
 }
 
 function isAtGoal() {
@@ -851,6 +1058,72 @@ soundVolume.addEventListener("input", () => {
   volumeValue.value = `${soundVolume.value}%`;
 });
 
+micrometerCanvas.addEventListener("pointerdown", (event) => {
+  const bounds = micrometerCanvas.getBoundingClientRect();
+  const centerX = bounds.left + bounds.width * 0.79;
+  const centerY = bounds.top + bounds.height * 0.5;
+  const radius = Math.min(bounds.height * 0.33, bounds.width * 0.135);
+  if (Math.hypot(event.clientX - centerX, event.clientY - centerY) > radius * 1.15) return;
+
+  draggingDial = true;
+  dialDragRemainder = 0;
+  lastDialAngle = Math.atan2(event.clientY - centerY, event.clientX - centerX);
+  micrometerCanvas.setPointerCapture(event.pointerId);
+  micrometerCanvas.focus({ preventScroll: true });
+  event.preventDefault();
+});
+
+micrometerCanvas.addEventListener("pointermove", (event) => {
+  if (!draggingDial) return;
+  const bounds = micrometerCanvas.getBoundingClientRect();
+  const centerX = bounds.left + bounds.width * 0.79;
+  const centerY = bounds.top + bounds.height * 0.5;
+  const angle = Math.atan2(event.clientY - centerY, event.clientX - centerX);
+  let angleChange = angle - lastDialAngle;
+  if (angleChange > Math.PI) angleChange -= Math.PI * 2;
+  if (angleChange < -Math.PI) angleChange += Math.PI * 2;
+  lastDialAngle = angle;
+  dialDragRemainder += angleChange * 25 / (Math.PI * 2);
+
+  const wholeSteps = Math.trunc(dialDragRemainder);
+  if (wholeSteps !== 0) {
+    changeDial(wholeSteps);
+    dialDragRemainder -= wholeSteps;
+  }
+});
+
+function stopDialDrag(event) {
+  draggingDial = false;
+  if (micrometerCanvas.hasPointerCapture(event.pointerId)) {
+    micrometerCanvas.releasePointerCapture(event.pointerId);
+  }
+}
+
+micrometerCanvas.addEventListener("pointerup", stopDialDrag);
+micrometerCanvas.addEventListener("pointercancel", stopDialDrag);
+
+micrometerCanvas.addEventListener("keydown", (event) => {
+  const direction = event.code === "ArrowRight" || event.code === "KeyD"
+    ? 1
+    : event.code === "ArrowLeft" || event.code === "KeyA"
+      ? -1
+      : 0;
+  if (direction === 0) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  changeDial(direction * (event.shiftKey ? 5 : 1));
+});
+
+micrometerCanvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  changeDial(event.deltaY < 0 ? 1 : -1);
+}, { passive: false });
+
+canvas.addEventListener("pointerdown", () => {
+  canvas.focus({ preventScroll: true });
+});
+
 window.addEventListener("keydown", (event) => {
   if (gameScreen.classList.contains("is-hidden") || gameFinished) return;
   if (event.target instanceof HTMLElement && ["INPUT", "SELECT"].includes(event.target.tagName)) return;
@@ -901,6 +1174,9 @@ nextButton.addEventListener("click", () => {
 
 const resizeObserver = new ResizeObserver(drawBoard);
 resizeObserver.observe(boardFrame);
+const micrometerResizeObserver = new ResizeObserver(drawMicrometer);
+micrometerResizeObserver.observe(micrometerCanvas);
 createLevelOptions();
 createLevelMenuOptions();
 loadLevel(0);
+updateDialReadout();
