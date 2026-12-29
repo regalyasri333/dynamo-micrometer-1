@@ -84,25 +84,49 @@ const levels = [
     ],
   },
   {
-    name: "Twin Barriers",
-    width: 9,
+    name: "Pressure Cascade",
+    width: 10,
     height: 7,
     start: { x: 0.7 },
-    goal: { x: 8.15, radius: 0.46 },
-    acceleration: 16,
-    maxSpeed: 5,
+    goal: { x: 9.2, radius: 0.48 },
+    acceleration: 19,
+    maxSpeed: 6.2,
     gravity: 17,
-    jumpSpeed: 7.6,
-    platforms: [
-      { x1: 0.25, y1: 5.8, x2: 1.9, y2: 5.8 },
-      { x1: 1.9, y1: 5.8, x2: 3.1, y2: 4.55 },
-      { x1: 3.1, y1: 4.55, x2: 4.3, y2: 4.55 },
-      { x1: 5, y1: 4.55, x2: 6.35, y2: 5.35 },
-      { x1: 6.35, y1: 5.35, x2: 8.75, y2: 5.35 },
+    jumpSpeed: 8.2,
+    lanes: [
+      { name: "LOWER LANE", x: 0.35, y: 6.35 },
+      { name: "UPPER LANE", x: 2.8, y: 4.2 },
     ],
+    platforms: [
+      { x1: 0.25, y1: 5.8, x2: 1.8, y2: 5.8 },
+      { x1: 1.8, y1: 5.8, x2: 2.6, y2: 4.6 },
+      { x1: 2.6, y1: 4.6, x2: 3.25, y2: 4.6 },
+      { x1: 3.9, y1: 4.6, x2: 4.5, y2: 4.6 },
+      { x1: 4.5, y1: 4.6, x2: 5.1, y2: 5.35 },
+      { x1: 5.1, y1: 5.35, x2: 5.8, y2: 5.35 },
+      { x1: 6.45, y1: 5.35, x2: 7, y2: 5.35 },
+      { x1: 7, y1: 5.35, x2: 7.7, y2: 4.5 },
+      { x1: 7.7, y1: 4.5, x2: 8.25, y2: 4.5 },
+      { x1: 8.9, y1: 4.5, x2: 9.75, y2: 4.5 },
+    ],
+    bridges: [
+      { name: "Lower intake", x1: 3.25, y1: 4.6, x2: 3.9, y2: 4.6, calibrationSteps: 110 },
+      { name: "Pressure channel", x1: 5.8, y1: 5.35, x2: 6.45, y2: 5.35, calibrationSteps: 155 },
+      { name: "Upper outlet", x1: 8.25, y1: 4.5, x2: 8.9, y2: 4.5, calibrationSteps: 200 },
+    ],
+    turbine: { x: 5, y: 1.55, radius: 0.78, speed: 2.5 },
+    pressure: {
+      firstHigh: 7,
+      period: 10,
+      highDuration: 2,
+      warningDuration: 1.3,
+      pushForce: 8,
+      zone: { x1: 3, x2: 9.75 },
+    },
     obstacles: [
-      { x: 3.65, width: 0.42, height: 0.65 },
-      { x: 7.2, width: 0.48, height: 0.72 },
+      { x: 2.85, width: 0.4, height: 0.55, moving: { range: 0.12, speed: 6.5, phase: 0.4 } },
+      { x: 5.3, width: 0.42, height: 0.55, moving: { range: 0.15, speed: 7, phase: 1.3 } },
+      { x: 7.85, width: 0.4, height: 0.5, moving: { range: 0.12, speed: 7.3, phase: 2.5 } },
     ],
   },
   {
@@ -153,8 +177,10 @@ const polarityStatus = document.querySelector("#polarity-status");
 const selectBlockAButton = document.querySelector("#select-block-a");
 const selectBlockBButton = document.querySelector("#select-block-b");
 const flipPolarityButton = document.querySelector("#flip-polarity");
+const bridgeRelay = document.querySelector("#bridge-relay");
 const bridgeTarget = document.querySelector("#bridge-target");
 const bridgeStatus = document.querySelector("#bridge-status");
+const pressureStatus = document.querySelector("#pressure-status");
 const tutorialCard = document.querySelector("#tutorial-card");
 const tutorialStepCount = document.querySelector("#tutorial-step-count");
 const tutorialTitle = document.querySelector("#tutorial-title");
@@ -254,6 +280,8 @@ function loadLevel(index) {
   levelName.textContent = `Level ${index + 1} · ${level.name}`;
   if (level.tutorial) {
     gameMessage.textContent = "Take your time; follow the training steps before crossing the bridge.";
+  } else if (level.pressure) {
+    gameMessage.textContent = "Adjust the micrometer only during low pressure. Match opposite poles and clear each bridge before the next surge.";
   } else if (level.bridges) {
     gameMessage.textContent = "Twin lanes, two targets: match opposite poles, calibrate each bridge, and time your moves around the fast machinery.";
   } else if (level.backspin) {
@@ -335,6 +363,9 @@ function updateDialReadout() {
 }
 
 function changeDial(stepChange) {
+  const pressureState = getTurbinePressureState();
+  if (levels[currentLevelIndex].pressure && !pressureState.adjustmentOpen) return;
+
   const nextPosition = Math.max(0, Math.min(250, dialSteps + stepChange));
   if (nextPosition === dialSteps) return;
 
@@ -566,13 +597,53 @@ function getBackspinState(level = levels[currentLevelIndex]) {
   };
 }
 
+function getTurbinePressureState(level = levels[currentLevelIndex]) {
+  const pressure = level.pressure;
+  if (!pressure) {
+    return { high: false, warning: false, adjustmentOpen: false, secondsUntilHigh: Infinity };
+  }
+
+  const timeUntilFirstHigh = pressure.firstHigh - elapsedGameTime;
+  if (timeUntilFirstHigh > 0) {
+    const warning = timeUntilFirstHigh <= pressure.warningDuration;
+    return {
+      high: false,
+      warning,
+      adjustmentOpen: !warning,
+      secondsUntilHigh: timeUntilFirstHigh,
+    };
+  }
+
+  const phase = (elapsedGameTime - pressure.firstHigh) % pressure.period;
+  if (phase < pressure.highDuration) {
+    return { high: true, warning: false, adjustmentOpen: false, secondsUntilHigh: 0 };
+  }
+
+  const secondsUntilHigh = pressure.period - phase;
+  const warning = secondsUntilHigh <= pressure.warningDuration;
+  return {
+    high: false,
+    warning,
+    adjustmentOpen: !warning,
+    secondsUntilHigh,
+  };
+}
+
 function getBridgeState(level = levels[currentLevelIndex], bridge) {
   const targets = getBridgeTargets(level);
   if (bridge) {
     const connected = getPolarityState().connected;
     const calibrated = dialSteps === bridge.calibrationSteps;
     const surgeActive = getBackspinState(level).active;
-    return { available: true, stable: connected && calibrated && !surgeActive, connected, calibrated, surgeActive };
+    const pressureHigh = getTurbinePressureState(level).high;
+    return {
+      available: true,
+      stable: connected && calibrated && !surgeActive && !pressureHigh,
+      connected,
+      calibrated,
+      surgeActive,
+      pressureHigh,
+    };
   }
   if (targets.length === 0) {
     return { available: false, stable: false, connected: false, calibrated: false, bridges: [] };
@@ -591,8 +662,21 @@ function getBridgeState(level = levels[currentLevelIndex], bridge) {
 function updateBridgeStatus() {
   const level = levels[currentLevelIndex];
   const targets = getBridgeTargets(level);
+  const pressureState = getTurbinePressureState(level);
   let statusText;
   let statusType;
+  if (!level.pressure) {
+    pressureStatus.classList.add("is-hidden");
+  } else {
+    pressureStatus.classList.remove("is-hidden");
+    const pressureText = pressureState.high
+      ? "HIGH PRESSURE · DIAL LOCKED"
+      : pressureState.warning
+        ? `PRESSURE RISING · LOCK IN ${Math.max(1, Math.ceil(pressureState.secondsUntilHigh))}s`
+        : `LOW PRESSURE · DIAL OPEN · SURGE IN ${Math.ceil(pressureState.secondsUntilHigh)}s`;
+    if (pressureStatus.textContent !== pressureText) pressureStatus.textContent = pressureText;
+    pressureStatus.dataset.state = pressureState.high ? "high" : pressureState.warning ? "warning" : "low";
+  }
   if (targets.length === 0) {
     bridgeTarget.textContent = "—";
     statusText = "No bridge relay on this level.";
@@ -610,6 +694,12 @@ function updateBridgeStatus() {
     } else if (backspinState.warning) {
       const seconds = Math.max(1, Math.ceil(backspinState.secondsUntil));
       statusText = `Turbine warning: backspin in ${seconds}s. Clear the bridge or wait for calm.`;
+      statusType = "warning";
+    } else if (pressureState.high) {
+      statusText = "High turbine pressure! Bridges are unstable; wait for the micrometer window.";
+      statusType = "danger";
+    } else if (pressureState.warning) {
+      statusText = `Pressure rising in ${Math.max(1, Math.ceil(pressureState.secondsUntilHigh))}s. Adjustments are paused; clear the bridge.`;
       statusType = "warning";
     } else if (targets.length === 1) {
       const state = states[0];
@@ -639,6 +729,7 @@ function updateBridgeStatus() {
       }
     }
   }
+  bridgeRelay.dataset.state = statusType;
   if (bridgeStatus.textContent !== statusText) bridgeStatus.textContent = statusText;
   bridgeStatus.dataset.state = statusType;
 }
@@ -1027,12 +1118,19 @@ function drawBoard() {
 
   if (level.turbine) {
     const backspinState = getBackspinState(level);
-    const rotationDirection = backspinState.active ? -1.6 : 1;
+    const pressureState = getTurbinePressureState(level);
+    const rotationDirection = backspinState.active
+      ? -1.6
+      : pressureState.high
+        ? 1.9
+        : pressureState.warning
+          ? 1.35
+          : 1;
     drawTurbine(
       left + level.turbine.x * unit,
       top + level.turbine.y * unit,
       level.turbine.radius * unit,
-      !backspinState.active,
+      !backspinState.active && !pressureState.high,
       elapsedGameTime * level.turbine.speed * rotationDirection,
     );
   }
@@ -1054,7 +1152,7 @@ function drawBoard() {
     if (obstacle.moving) drawObstacleMotionTrack(obstacle, level);
     drawObstacle(obstacle, level);
   }
-  drawBackspinWarning(level);
+  drawLevelWarning(level);
 
   const goalSurface = getSurfaceY(level, level.goal.x);
   if (goalSurface !== null) {
@@ -1228,14 +1326,28 @@ function drawObstacleMotionTrack(obstacle, level) {
   context.restore();
 }
 
-function drawBackspinWarning(level) {
-  const state = getBackspinState(level);
-  if (!state.warning && !state.active) return;
+function drawLevelWarning(level) {
+  const backspinState = getBackspinState(level);
+  const pressureState = getTurbinePressureState(level);
+  let warningText;
+  let active;
+  if (backspinState.active) {
+    warningText = "BACKSPIN ACTIVE · BRIDGE UNSTABLE";
+    active = true;
+  } else if (backspinState.warning) {
+    warningText = `BACKSPIN IN ${Math.max(1, Math.ceil(backspinState.secondsUntil))}s · CLEAR THE SPAN`;
+    active = false;
+  } else if (pressureState.high) {
+    warningText = "HIGH PRESSURE · BRIDGES UNSTABLE";
+    active = true;
+  } else if (pressureState.warning) {
+    warningText = `PRESSURE RISING IN ${Math.max(1, Math.ceil(pressureState.secondsUntilHigh))}s · DIAL LOCK`;
+    active = false;
+  } else {
+    return;
+  }
 
   const { left, top, unit } = boardLayout;
-  const warningText = state.active
-    ? "BACKSPIN ACTIVE · BRIDGE UNSTABLE"
-    : `BACKSPIN IN ${Math.max(1, Math.ceil(state.secondsUntil))}s · CLEAR THE SPAN`;
   const fontSize = Math.max(9, unit * 0.12);
   context.save();
   context.font = `800 ${fontSize}px system-ui, sans-serif`;
@@ -1246,12 +1358,12 @@ function drawBackspinWarning(level) {
   const labelX = left + boardLayout.unit * level.width / 2 - labelWidth / 2;
   const labelY = top + unit * 0.18;
   roundedRect(labelX, labelY, labelWidth, labelHeight, 5);
-  context.fillStyle = state.active ? "rgb(103 27 25 / 92%)" : "rgb(94 60 22 / 90%)";
+  context.fillStyle = active ? "rgb(103 27 25 / 92%)" : "rgb(94 60 22 / 90%)";
   context.fill();
-  context.strokeStyle = state.active ? "#ff8175" : "#ffd078";
+  context.strokeStyle = active ? "#ff8175" : "#ffd078";
   context.lineWidth = Math.max(1, unit * 0.02);
   context.stroke();
-  context.fillStyle = state.active ? "#ffe0d8" : "#ffe5ad";
+  context.fillStyle = active ? "#ffe0d8" : "#ffe5ad";
   context.fillText(warningText, labelX + labelWidth / 2, labelY + labelHeight / 2, labelWidth - unit * 0.16);
   context.restore();
 }
@@ -1361,6 +1473,10 @@ function updatePhysics(deltaTime) {
     if (level.backspin && getBackspinState(level).active
       && marble.x >= level.backspin.zone.x1 && marble.x <= level.backspin.zone.x2) {
       marble.velocityX = Math.max(-level.maxSpeed, marble.velocityX - level.backspin.torque * substep);
+    }
+    if (level.pressure && getTurbinePressureState(level).high
+      && marble.x >= level.pressure.zone.x1 && marble.x <= level.pressure.zone.x2) {
+      marble.velocityX = Math.min(level.maxSpeed, marble.velocityX + level.pressure.pushForce * substep);
     }
     marble.velocityY = Math.min(marble.velocityY + level.gravity * substep, 12);
     marble.onGround = false;

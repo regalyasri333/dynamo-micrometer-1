@@ -850,6 +850,27 @@ canvas {
   color: #ff9a8d;
 }
 
+.pressure-status {
+  margin: 0;
+  color: #94c6ca;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  line-height: 1.4;
+}
+
+#pressure-status[data-state="low"] {
+  color: #94c6ca;
+}
+
+#pressure-status[data-state="warning"] {
+  color: #ffd078;
+}
+
+#pressure-status[data-state="high"] {
+  color: #ff9a8d;
+}
+
 .bridge-relay[data-state="unstable"] p {
   color: #ffc078;
 }
