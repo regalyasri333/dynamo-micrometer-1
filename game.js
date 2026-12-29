@@ -2,7 +2,7 @@
 // changing the movement or drawing code.
 const levels = [
   {
-    name: "First Spin",
+    name: "Bridge Basics",
     width: 8,
     height: 6,
     start: { x: 0.8 },
@@ -11,15 +11,13 @@ const levels = [
     maxSpeed: 4.5,
     gravity: 17,
     jumpSpeed: 7.2,
+    tutorial: true,
     platforms: [
-      { x1: 0.25, y1: 4.9, x2: 2.8, y2: 4.9 },
-      { x1: 2.8, y1: 4.9, x2: 4.2, y2: 4.25 },
-      { x1: 4.2, y1: 4.25, x2: 7.75, y2: 4.25 },
+      { x1: 0.25, y1: 4.9, x2: 2.75, y2: 4.9 },
+      { x1: 3.45, y1: 4.9, x2: 7.75, y2: 4.9 },
     ],
-    obstacles: [
-      { x: 2, width: 0.42, height: 0.62 },
-      { x: 5.55, width: 0.46, height: 0.72 },
-    ],
+    bridge: { x1: 2.75, y1: 4.9, x2: 3.45, y2: 4.9, calibrationSteps: 125 },
+    obstacles: [],
   },
   {
     name: "Switchback",
@@ -136,6 +134,11 @@ const selectBlockBButton = document.querySelector("#select-block-b");
 const flipPolarityButton = document.querySelector("#flip-polarity");
 const bridgeTarget = document.querySelector("#bridge-target");
 const bridgeStatus = document.querySelector("#bridge-status");
+const tutorialCard = document.querySelector("#tutorial-card");
+const tutorialStepCount = document.querySelector("#tutorial-step-count");
+const tutorialTitle = document.querySelector("#tutorial-title");
+const tutorialInstruction = document.querySelector("#tutorial-instruction");
+const tutorialHint = document.querySelector("#tutorial-hint");
 const startMenu = document.querySelector("#start-menu");
 const gameScreen = document.querySelector("#game-screen");
 const levelOptions = document.querySelector("#level-options");
@@ -163,6 +166,7 @@ let dialAnimationFrame = 0;
 let draggingDial = false;
 let lastDialAngle = 0;
 let dialDragRemainder = 0;
+let tutorialDialMoved = false;
 const polarityBlocks = [
   { name: "Block A", polarity: 1, position: 0.28 },
   { name: "Block B", polarity: -1, position: 0.72 },
@@ -204,16 +208,40 @@ function createLevelMenuOptions() {
 function loadLevel(index) {
   currentLevelIndex = index;
   gameFinished = false;
+  if (levels[index].tutorial) {
+    tutorialDialMoved = false;
+    if (dialAnimationFrame) window.cancelAnimationFrame(dialAnimationFrame);
+    dialAnimationFrame = 0;
+    dialSteps = 0;
+    dialVisualSteps = 0;
+    dialDragRemainder = 0;
+    draggingDial = false;
+    draggingPolarityBlock = false;
+    polarityBlocks[0].polarity = 1;
+    polarityBlocks[0].position = 0.28;
+    polarityBlocks[1].polarity = -1;
+    polarityBlocks[1].position = 0.72;
+    selectedPolarityBlock = 0;
+    updateDialReadout();
+    updatePolarityControls();
+  }
   resetMarble();
   levelSelect.value = String(index);
   levelName.textContent = `Level ${index + 1} · ${levels[index].name}`;
-  gameMessage.textContent = levels[index].bridge
+  gameMessage.textContent = levels[index].tutorial
+    ? "Take your time; follow the training steps before crossing the bridge."
+    : levels[index].bridge
     ? "Pair opposite poles and set the micrometer to 1.25 mm to bridge the gap."
     : "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
   nextButton.disabled = true;
   updateBridgeStatus();
+  updateTutorial();
   updatePanel();
-  if (!gameScreen.classList.contains("is-hidden")) drawBoard();
+  if (!gameScreen.classList.contains("is-hidden")) {
+    drawBoard();
+    drawMicrometer();
+    renderPolarityScene();
+  }
 }
 
 function startGame(index) {
@@ -265,6 +293,7 @@ function updatePanel() {
   gameStatus.textContent = gameFinished ? "Complete" : "In play";
   nextButton.disabled = !gameFinished || currentLevelIndex === levels.length - 1;
   updateBridgeStatus();
+  updateTutorial();
 }
 
 function updateDialReadout() {
@@ -280,8 +309,10 @@ function changeDial(stepChange) {
   if (nextPosition === dialSteps) return;
 
   dialSteps = nextPosition;
+  if (levels[currentLevelIndex].tutorial) tutorialDialMoved = true;
   updateDialReadout();
   updateBridgeStatus();
+  updateTutorial();
   playTone(300 + (dialSteps % 25) * 12, 0.05);
   if (!dialAnimationFrame) dialAnimationFrame = window.requestAnimationFrame(animateDial);
 }
@@ -510,6 +541,75 @@ function updateBridgeStatus() {
   bridgeStatus.dataset.state = statusType;
 }
 
+function updateTutorial() {
+  const level = levels[currentLevelIndex];
+  if (!level.tutorial) {
+    tutorialCard.classList.add("is-hidden");
+    return;
+  }
+
+  tutorialCard.classList.remove("is-hidden");
+  const previousStep = tutorialStepCount.textContent;
+  const bridgeState = getBridgeState(level);
+  const crossedBridge = bridgeState.stable && marble.x >= level.bridge.x2 + marble.radius;
+  let step;
+  if (gameFinished) {
+    step = {
+      count: "COMPLETE",
+      title: "Tutorial complete!",
+      instruction: "You matched the poles, calibrated the micrometer, and reached the flywheel. Great work.",
+      hint: "You can replay Bridge Basics any time from level selection.",
+      message: "Tutorial complete—flywheel powered!",
+    };
+  } else if (crossedBridge) {
+    step = {
+      count: "STEP 5 / 5",
+      title: "Reach the destination",
+      instruction: "The marble is safely across. Keep rolling along the platform to the glowing flywheel.",
+      hint: "Ease off the movement key or hold ↓ to slow down near the goal.",
+      message: "You are safely across. Continue to the glowing flywheel.",
+    };
+  } else if (bridgeState.stable) {
+    step = {
+      count: "STEP 4 / 5",
+      title: "Cross the stable bridge",
+      instruction: "The cyan span is solid. Roll with → or D across the narrow bridge, then continue toward the flywheel.",
+      hint: "If the bridge becomes unstable, stop and check the polarity link and 1.25 mm reading.",
+      message: "Bridge secure. Roll across at your own pace.",
+    };
+  } else if (bridgeState.connected) {
+    step = {
+      count: "STEP 3 / 5",
+      title: "Calibrate the bridge",
+      instruction: "Keep the opposite-pole link active and set the dial to exactly 1.25 mm. The screw-thimble moves as you turn it.",
+      hint: "Each small tick is 0.01 mm. Use Shift with an arrow key for five ticks at a time; jumping unlocks when the bridge is stable.",
+      message: "Nice pairing. Turn the micrometer to exactly 1.25 mm.",
+    };
+  } else if (tutorialDialMoved) {
+    step = {
+      count: "STEP 2 / 5",
+      title: "Pair opposite poles",
+      instruction: "Select a block, then drag it close to the other. The blue + and red − should form a glowing magnetic link.",
+      hint: "Same poles repel. Select Block A or B, then use the rail, or reverse a selected pole. Jumping unlocks when the bridge is stable.",
+      message: "Good first turn. Now bring the opposite-polarity blocks together.",
+    };
+  } else {
+    step = {
+      count: "STEP 1 / 5",
+      title: "Explore the micrometer",
+      instruction: "Turn the round dial by dragging it or focusing it and pressing ←/→ or A/D. Watch the screw-thimble slide.",
+      hint: "Each dial division changes the reading by 0.01 mm. Try a small turn; jumping unlocks once the bridge is stable.",
+      message: "Take your time—start by turning the micrometer dial.",
+    };
+  }
+
+  if (previousStep !== step.count) gameMessage.textContent = step.message;
+  if (tutorialStepCount.textContent !== step.count) tutorialStepCount.textContent = step.count;
+  if (tutorialTitle.textContent !== step.title) tutorialTitle.textContent = step.title;
+  if (tutorialInstruction.textContent !== step.instruction) tutorialInstruction.textContent = step.instruction;
+  if (tutorialHint.textContent !== step.hint) tutorialHint.textContent = step.hint;
+}
+
 function renderPolarityScene() {
   if (gameScreen.classList.contains("is-hidden")) return;
   if (polarityAnimationFrame) window.cancelAnimationFrame(polarityAnimationFrame);
@@ -690,6 +790,7 @@ function movePolarityBlock(index, position) {
   selectedPolarityBlock = index;
   updatePolarityControls();
   updateBridgeStatus();
+  updateTutorial();
   renderPolarityScene();
 }
 
@@ -697,6 +798,7 @@ function reverseSelectedPolarity() {
   polarityBlocks[selectedPolarityBlock].polarity *= -1;
   updatePolarityControls();
   updateBridgeStatus();
+  updateTutorial();
   renderPolarityScene();
   playTone(260, 0.09);
 }
@@ -1602,6 +1704,11 @@ window.addEventListener("keydown", (event) => {
   heldKeys.add(event.code);
 
   const jumpPressed = event.code === "ArrowUp" || event.code === "Space";
+  const tutorialBridgeReady = !levels[currentLevelIndex].tutorial || getBridgeState().stable;
+  if (jumpPressed && !tutorialBridgeReady) {
+    gameMessage.textContent = "No rush—stabilize the bridge first. Jumping unlocks when it is safe.";
+    return;
+  }
   if (jumpPressed && !event.repeat && marble.onGround) {
     marble.velocityY = -levels[currentLevelIndex].jumpSpeed;
     marble.onGround = false;

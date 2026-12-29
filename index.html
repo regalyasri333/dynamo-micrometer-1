@@ -115,7 +115,8 @@
             </div>
             <p class="instructions">
               Roll with ←/→ or A/D. Use ↓ to brake and ↑ or Space to jump;
-              build momentum on slopes and reach the flywheel.
+              build momentum on slopes and reach the flywheel. In Bridge Basics,
+              jumping unlocks after the bridge is stable.
             </p>
 
             <section class="micrometer-card" aria-labelledby="micrometer-title">
@@ -186,6 +187,20 @@
               </div>
             </section>
 
+            <section class="tutorial-card is-hidden" id="tutorial-card" aria-labelledby="tutorial-title">
+              <div class="tutorial-heading">
+                <p class="eyebrow">Guided training</p>
+                <span id="tutorial-step-count">STEP 1 / 5</span>
+              </div>
+              <h3 id="tutorial-title">Explore the micrometer</h3>
+              <p id="tutorial-instruction" aria-live="polite">
+                Turn the round dial by dragging it or focusing it and pressing ←/→ or A/D. Watch the screw-thimble slide.
+              </p>
+              <p class="tutorial-hint" id="tutorial-hint">
+                Each dial division changes the reading by 0.01 mm. Try a small turn; you can adjust it again at any time.
+              </p>
+            </section>
+
             <div class="stats" aria-live="polite">
               <div class="stat">
                 <span class="stat-label">Speed</span>
@@ -244,7 +259,8 @@
         <li><span>01</span><p>Roll with ←/→ or A/D. Hold a direction to build speed.</p></li>
         <li><span>02</span><p>Press ↑ or Space to jump; use ↓ to brake before a gap.</p></li>
         <li><span>03</span><p>Use slopes and momentum to reach the glowing flywheel.</p></li>
-        <li><span>04</span><p>On the Switchback, pair opposite poles and set the micrometer to 1.25 mm to stabilize the bridge.</p></li>
+        <li><span>04</span><p>Level 1 is the Bridge Basics tutorial. Follow its on-screen steps to pair the poles, calibrate to 1.25 mm, and cross safely.</p></li>
+        <li><span>05</span><p>On the Switchback, repeat the polarity match and calibration to activate its bridge.</p></li>
       </ol>
       <button class="button button-primary dialog-done" type="button" data-close-dialog>Got it</button>
     </dialog>
