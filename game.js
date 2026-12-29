@@ -190,6 +190,7 @@ const levels = [
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
+let environmentLayer = null;
 const levelSelect = document.querySelector("#level-select");
 const levelName = document.querySelector("#level-name");
 const speedValue = document.querySelector("#speed-value");
@@ -776,10 +777,15 @@ function playTone(frequency, duration, waveform = "sine", volumeScale = 1) {
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
   const now = audioContext.currentTime;
+  const attackDuration = Math.min(0.012, duration * 0.24);
+  const sweepDuration = Math.min(0.035, duration * 0.35);
+  const peakGain = Math.max(0.0002, effectsVolume * 0.08 * volumeScale);
   oscillator.type = waveform;
-  oscillator.frequency.setValueAtTime(frequency, now);
-  gain.gain.setValueAtTime(effectsVolume * 0.08 * volumeScale, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  oscillator.frequency.setValueAtTime(frequency * 1.04, now);
+  oscillator.frequency.exponentialRampToValueAtTime(frequency, now + sweepDuration);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(peakGain, now + attackDuration);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
   oscillator.connect(gain);
   gain.connect(audioContext.destination);
   oscillator.addEventListener("ended", () => {
@@ -1725,11 +1731,23 @@ function drawBoard() {
   if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
+    environmentLayer = null;
   }
   context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   context.clearRect(0, 0, width, height);
 
-  drawEnvironment(width, height);
+  if (!environmentLayer) {
+    environmentLayer = document.createElement("canvas");
+    environmentLayer.width = pixelWidth;
+    environmentLayer.height = pixelHeight;
+    const environmentContext = environmentLayer.getContext("2d");
+    environmentContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    drawEnvironment(environmentContext, width, height);
+  }
+  context.drawImage(environmentLayer, 0, 0, width, height);
+  drawAmbientLighting(context, width, height, elapsedGameTime);
+  drawWaterChannel(context, 0, height * 0.27, width, height * 0.12, elapsedGameTime);
+  drawWaterChannel(context, 0, height * 0.78, width, height * 0.15, elapsedGameTime + 1.4);
 
   const padding = Math.min(16, width * 0.035, height * 0.035);
   const unit = Math.min(
@@ -2176,6 +2194,7 @@ function startPhysicsLoop() {
 function updatePhysicsFrame(timestamp) {
   animationFrame = 0;
   if (gameScreen.classList.contains("is-hidden")
+    || document.hidden
     || gameOver
     || (gameFinished && !levels[currentLevelIndex].finalChallenge)) return;
 
@@ -2385,110 +2404,142 @@ function resolvePlatformCollisions(level, previousX, previousY) {
   }
 }
 
-function drawEnvironment(width, height) {
-  const wallGradient = context.createLinearGradient(0, 0, width, height);
+function drawEnvironment(targetContext, width, height) {
+  const wallGradient = targetContext.createLinearGradient(0, 0, width, height);
   wallGradient.addColorStop(0, "#172632");
   wallGradient.addColorStop(0.52, "#263845");
   wallGradient.addColorStop(1, "#111e29");
-  context.fillStyle = wallGradient;
-  context.fillRect(0, 0, width, height);
+  targetContext.fillStyle = wallGradient;
+  targetContext.fillRect(0, 0, width, height);
 
   const panelSize = Math.max(72, width / 8);
   for (let x = 0; x < width; x += panelSize) {
-    const panelGradient = context.createLinearGradient(x, 0, x + panelSize, height);
+    const panelGradient = targetContext.createLinearGradient(x, 0, x + panelSize, height);
     panelGradient.addColorStop(0, "rgb(133 153 164 / 8%)");
     panelGradient.addColorStop(0.5, "rgb(10 20 28 / 5%)");
     panelGradient.addColorStop(1, "rgb(0 0 0 / 20%)");
-    context.fillStyle = panelGradient;
-    context.fillRect(x, 0, panelSize - 2, height);
-    context.strokeStyle = "rgb(164 183 192 / 14%)";
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(x + panelSize - 2, 0);
-    context.lineTo(x + panelSize - 2, height);
-    context.stroke();
+    targetContext.fillStyle = panelGradient;
+    targetContext.fillRect(x, 0, panelSize - 2, height);
+    targetContext.strokeStyle = "rgb(164 183 192 / 14%)";
+    targetContext.lineWidth = 1;
+    targetContext.beginPath();
+    targetContext.moveTo(x + panelSize - 2, 0);
+    targetContext.lineTo(x + panelSize - 2, height);
+    targetContext.stroke();
   }
 
   for (let y = height * 0.12; y < height; y += height * 0.28) {
-    context.fillStyle = "rgb(4 13 20 / 30%)";
-    context.fillRect(0, y, width, 3);
-    context.fillStyle = "rgb(147 168 177 / 20%)";
-    context.fillRect(0, y + 3, width, 1);
+    targetContext.fillStyle = "rgb(4 13 20 / 30%)";
+    targetContext.fillRect(0, y, width, 3);
+    targetContext.fillStyle = "rgb(147 168 177 / 20%)";
+    targetContext.fillRect(0, y + 3, width, 1);
   }
 
-  drawWaterChannel(0, height * 0.27, width, height * 0.12);
-  drawWaterChannel(0, height * 0.78, width, height * 0.15);
-  drawPipe(width * 0.08, height * 0.19, width * 0.84);
-  drawPipe(width * 0.08, height * 0.69, width * 0.84);
+  drawPipe(targetContext, width * 0.08, height * 0.19, width * 0.84);
+  drawPipe(targetContext, width * 0.08, height * 0.69, width * 0.84);
 
   const cornerGearSize = Math.min(width * 0.035, height * 0.075, 24);
-  drawGear(cornerGearSize * 1.8, cornerGearSize * 1.8, cornerGearSize, "#718590");
-  drawGear(width - cornerGearSize * 1.8, height - cornerGearSize * 1.8, cornerGearSize, "#718590");
+  drawGear(targetContext, cornerGearSize * 1.8, cornerGearSize * 1.8, cornerGearSize, "#718590");
+  drawGear(targetContext, width - cornerGearSize * 1.8, height - cornerGearSize * 1.8, cornerGearSize, "#718590");
 
-  const light = context.createRadialGradient(width * 0.5, height * 0.47, 0, width * 0.5, height * 0.47, width * 0.55);
+  const light = targetContext.createRadialGradient(width * 0.5, height * 0.47, 0, width * 0.5, height * 0.47, width * 0.55);
   light.addColorStop(0, "rgb(42 105 125 / 12%)");
   light.addColorStop(1, "rgb(12 22 30 / 0%)");
-  context.fillStyle = light;
-  context.fillRect(0, 0, width, height);
+  targetContext.fillStyle = light;
+  targetContext.fillRect(0, 0, width, height);
 }
 
-function drawWaterChannel(x, y, width, height) {
-  const waterGradient = context.createLinearGradient(x, y, x, y + height);
+function drawAmbientLighting(targetContext, width, height, elapsed) {
+  if (reducedMotionPreference.matches) return;
+
+  const phase = elapsed * 0.42;
+  const lightX = width * (0.5 + Math.sin(phase) * 0.18);
+  const lightY = height * (0.45 + Math.cos(phase * 0.7) * 0.08);
+  const light = targetContext.createRadialGradient(lightX, lightY, 0, lightX, lightY, width * 0.42);
+  light.addColorStop(0, "rgb(67 190 190 / 7%)");
+  light.addColorStop(0.55, "rgb(38 122 145 / 3%)");
+  light.addColorStop(1, "rgb(12 22 30 / 0%)");
+  targetContext.save();
+  targetContext.globalCompositeOperation = "screen";
+  targetContext.fillStyle = light;
+  targetContext.fillRect(0, 0, width, height);
+  targetContext.restore();
+}
+
+function drawWaterChannel(targetContext, x, y, width, height, elapsed) {
+  const phase = reducedMotionPreference.matches ? 0 : elapsed * 2.4;
+  const waterGradient = targetContext.createLinearGradient(x, y, x, y + height);
   waterGradient.addColorStop(0, "#123a50");
-  waterGradient.addColorStop(0.45, "#08789a");
+  waterGradient.addColorStop(0.28, "#08789a");
+  waterGradient.addColorStop(0.56, "#159cb1");
   waterGradient.addColorStop(1, "#0b2a3d");
-  context.fillStyle = waterGradient;
-  context.fillRect(x, y, width, height);
+  targetContext.fillStyle = waterGradient;
+  targetContext.fillRect(x, y, width, height);
 
-  context.save();
-  context.beginPath();
-  context.rect(x, y, width, height);
-  context.clip();
-  for (let line = 0; line < 6; line += 1) {
-    const baseline = y + height * (line + 0.5) / 6;
-    context.beginPath();
-    for (let point = 0; point <= 40; point += 1) {
-      const waveX = x + width * point / 40;
-      const waveY = baseline + Math.sin(point * 0.8 + line * 1.7) * Math.max(1.5, height * 0.055);
-      if (point === 0) context.moveTo(waveX, waveY);
-      else context.lineTo(waveX, waveY);
+  targetContext.save();
+  targetContext.beginPath();
+  targetContext.rect(x, y, width, height);
+  targetContext.clip();
+  for (let line = 0; line < 5; line += 1) {
+    const baseline = y + height * (line + 0.5) / 5;
+    targetContext.beginPath();
+    for (let point = 0; point <= 32; point += 1) {
+      const progress = point / 32;
+      const waveX = x + progress * width;
+      const direction = line % 2 === 0 ? 1 : -0.75;
+      const waveY = baseline + Math.sin(point * 0.78 + line * 1.7 + phase * direction) * Math.max(1.5, height * 0.055);
+      if (point === 0) targetContext.moveTo(waveX, waveY);
+      else targetContext.lineTo(waveX, waveY);
     }
-    context.strokeStyle = line % 2 === 0 ? "rgb(101 219 235 / 42%)" : "rgb(13 35 54 / 55%)";
-    context.lineWidth = line % 2 === 0 ? 1.2 : 2;
-    context.stroke();
+    targetContext.strokeStyle = line % 2 === 0 ? "rgb(128 239 242 / 48%)" : "rgb(13 35 54 / 55%)";
+    targetContext.lineWidth = line % 2 === 0 ? 1.2 : 2;
+    targetContext.stroke();
   }
-  context.restore();
 
-  context.fillStyle = "rgb(151 199 205 / 42%)";
-  context.fillRect(x, y, width, 2);
-  context.fillStyle = "rgb(5 15 23 / 75%)";
-  context.fillRect(x, y + height - 3, width, 3);
+  for (let ripple = 0; ripple < 3; ripple += 1) {
+    const progress = (phase * 0.08 + ripple / 3) % 1;
+    const rippleX = x + progress * width;
+    const rippleY = y + height * (0.3 + (ripple % 2) * 0.4);
+    targetContext.globalAlpha = (1 - progress) * 0.34;
+    targetContext.strokeStyle = "#b8ffff";
+    targetContext.lineWidth = 1;
+    targetContext.beginPath();
+    targetContext.ellipse(rippleX, rippleY, Math.max(3, width * 0.012), Math.max(1, height * 0.06), 0, 0, Math.PI * 2);
+    targetContext.stroke();
+  }
+  targetContext.restore();
+  targetContext.globalAlpha = 1;
+
+  targetContext.fillStyle = "rgb(151 224 224 / 52%)";
+  targetContext.fillRect(x, y, width, 2);
+  targetContext.fillStyle = "rgb(5 15 23 / 75%)";
+  targetContext.fillRect(x, y + height - 3, width, 3);
 }
 
-function drawPipe(x, y, width) {
-  context.lineCap = "round";
-  context.lineWidth = Math.max(5, Math.min(10, width * 0.012));
-  context.strokeStyle = "#111c25";
-  context.beginPath();
-  context.moveTo(x, y + 3);
-  context.lineTo(x + width, y + 3);
-  context.stroke();
-  context.lineWidth = Math.max(3, Math.min(7, width * 0.008));
-  const pipeGradient = context.createLinearGradient(0, y - 5, 0, y + 5);
+function drawPipe(targetContext, x, y, width) {
+  targetContext.lineCap = "round";
+  targetContext.lineWidth = Math.max(5, Math.min(10, width * 0.012));
+  targetContext.strokeStyle = "#111c25";
+  targetContext.beginPath();
+  targetContext.moveTo(x, y + 3);
+  targetContext.lineTo(x + width, y + 3);
+  targetContext.stroke();
+  targetContext.lineWidth = Math.max(3, Math.min(7, width * 0.008));
+  const pipeGradient = targetContext.createLinearGradient(0, y - 5, 0, y + 5);
   pipeGradient.addColorStop(0, "#a0adb1");
   pipeGradient.addColorStop(0.48, "#526672");
   pipeGradient.addColorStop(1, "#263945");
-  context.strokeStyle = pipeGradient;
-  context.beginPath();
-  context.moveTo(x, y);
-  context.lineTo(x + width, y);
-  context.stroke();
-  context.lineCap = "butt";
+  targetContext.strokeStyle = pipeGradient;
+  targetContext.beginPath();
+  targetContext.moveTo(x, y);
+  targetContext.lineTo(x + width, y);
+  targetContext.stroke();
+  targetContext.lineCap = "butt";
 
   for (let collarX = x + width * 0.2; collarX < x + width; collarX += width * 0.25) {
-    context.fillStyle = "#a3afb4";
-    roundedRect(collarX - 3, y - 6, 6, 12, 2);
-    context.fill();
+    targetContext.fillStyle = "#a3afb4";
+    roundedRect(collarX - 3, y - 6, 6, 12, 2, targetContext);
+    targetContext.fill();
   }
 }
 
@@ -2508,10 +2559,10 @@ function drawBolts(x, y, width, height, radius) {
   }
 }
 
-function drawGear(x, y, radius, color) {
-  context.save();
-  context.translate(x, y);
-  context.beginPath();
+function drawGear(targetContext, x, y, radius, color) {
+  targetContext.save();
+  targetContext.translate(x, y);
+  targetContext.beginPath();
   const teeth = 12;
   for (let tooth = 0; tooth < teeth * 4; tooth += 1) {
     const angle = tooth * Math.PI / (teeth * 2);
@@ -2519,26 +2570,26 @@ function drawGear(x, y, radius, color) {
     const pointRadius = outer ? radius : radius * 0.76;
     const pointX = Math.cos(angle) * pointRadius;
     const pointY = Math.sin(angle) * pointRadius;
-    if (tooth === 0) context.moveTo(pointX, pointY);
-    else context.lineTo(pointX, pointY);
+    if (tooth === 0) targetContext.moveTo(pointX, pointY);
+    else targetContext.lineTo(pointX, pointY);
   }
-  context.closePath();
-  context.fillStyle = color;
-  context.fill();
-  context.strokeStyle = "rgb(8 19 27 / 90%)";
-  context.lineWidth = Math.max(1, radius * 0.1);
-  context.stroke();
-  context.beginPath();
-  context.arc(0, 0, radius * 0.43, 0, Math.PI * 2);
-  context.fillStyle = "#263944";
-  context.fill();
-  context.strokeStyle = "#aab7bb";
-  context.stroke();
-  context.beginPath();
-  context.arc(0, 0, radius * 0.15, 0, Math.PI * 2);
-  context.fillStyle = "#0e1c25";
-  context.fill();
-  context.restore();
+  targetContext.closePath();
+  targetContext.fillStyle = color;
+  targetContext.fill();
+  targetContext.strokeStyle = "rgb(8 19 27 / 90%)";
+  targetContext.lineWidth = Math.max(1, radius * 0.1);
+  targetContext.stroke();
+  targetContext.beginPath();
+  targetContext.arc(0, 0, radius * 0.43, 0, Math.PI * 2);
+  targetContext.fillStyle = "#263944";
+  targetContext.fill();
+  targetContext.strokeStyle = "#aab7bb";
+  targetContext.stroke();
+  targetContext.beginPath();
+  targetContext.arc(0, 0, radius * 0.15, 0, Math.PI * 2);
+  targetContext.fillStyle = "#0e1c25";
+  targetContext.fill();
+  targetContext.restore();
 }
 
 function drawTurbine(x, y, radius, glowing, rotation = 0) {
@@ -2581,9 +2632,9 @@ function drawTurbine(x, y, radius, glowing, rotation = 0) {
   context.restore();
 }
 
-function roundedRect(x, y, width, height, radius) {
-  context.beginPath();
-  context.roundRect(x, y, width, height, radius);
+function roundedRect(x, y, width, height, radius, targetContext = context) {
+  targetContext.beginPath();
+  targetContext.roundRect(x, y, width, height, radius);
 }
 
 document.querySelector("#play-button").addEventListener("click", () => startGame(0));
@@ -2603,6 +2654,7 @@ outcomeMenuButton.addEventListener("click", returnToMenu);
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => {
     button.closest("dialog").close();
+    playTone(480, 0.055, "sine", 0.4);
   });
 });
 
@@ -2812,6 +2864,31 @@ window.addEventListener("keyup", (event) => {
 
 window.addEventListener("blur", () => {
   heldKeys.clear();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    heldKeys.clear();
+    window.cancelAnimationFrame(animationFrame);
+    window.cancelAnimationFrame(dialAnimationFrame);
+    window.cancelAnimationFrame(polarityAnimationFrame);
+    animationFrame = 0;
+    dialAnimationFrame = 0;
+    polarityAnimationFrame = 0;
+    previousFrameTime = 0;
+    return;
+  }
+
+  if (gameScreen.classList.contains("is-hidden")) return;
+  previousFrameTime = 0;
+  if (!gameOver && (!gameFinished || levels[currentLevelIndex].finalChallenge) && !animationFrame) {
+    animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
+  }
+  if (!reducedMotionPreference.matches && dialVisualSteps !== dialSteps) {
+    dialAnimationFrame = window.requestAnimationFrame(animateDial);
+  }
+  drawMicrometer();
+  renderPolarityScene();
 });
 
 levelSelect.addEventListener("change", () => {
