@@ -10,69 +10,203 @@
   </head>
   <body>
     <main class="game-shell">
-      <header class="topbar">
-        <div class="brand">
-          <p class="eyebrow">A turn-based strategy puzzle</p>
-          <h1>Flywheel <span>Coil</span> Challenge</h1>
-        </div>
-        <div class="level-picker">
-          <label for="level-select">Level</label>
-          <select id="level-select" aria-label="Choose a level"></select>
-        </div>
-      </header>
-
-      <section class="game-layout" aria-label="Game">
-        <div class="board-frame">
-          <canvas
-            id="game-canvas"
-            aria-label="Game board. Click an adjacent tile to move the coil."
-          >
-            Your browser does not support the HTML canvas element.
-          </canvas>
-        </div>
-
-        <aside class="game-panel">
-          <div class="panel-heading">
-            <p class="eyebrow" id="level-name">Level 1</p>
-            <h2>Route the energy</h2>
+      <section class="start-menu" id="start-menu" aria-labelledby="menu-title">
+        <div class="menu-topline">
+          <div class="facility-id">
+            <span class="facility-mark" aria-hidden="true">FC</span>
+            <span>HYDRO POWER <b>/</b> CONTROL DECK</span>
           </div>
-          <p class="instructions">
-            Guide the blue coil to the green flywheel. Move one tile at a time,
-            avoid the red barriers, and reach the goal before your turns run out.
-          </p>
+          <span class="system-status"><i></i> SYSTEM ONLINE</span>
+        </div>
 
-          <div class="stats" aria-live="polite">
-            <div class="stat">
-              <span class="stat-label">Turns left</span>
-              <strong id="turns-left">0</strong>
+        <div class="menu-content">
+          <div class="menu-copy">
+            <p class="eyebrow">A turn-based strategy puzzle</p>
+            <h1 id="menu-title">Flywheel<br /><span>Coil</span> Challenge</h1>
+            <p class="menu-description">
+              Restore power to the station. Route the coil through a maze of
+              turbine halls, steel walkways, and dangerous gaps.
+            </p>
+
+            <nav class="menu-actions" aria-label="Main menu">
+              <button class="menu-button menu-button-primary" id="play-button" type="button">
+                <span class="button-icon" aria-hidden="true">▶</span>
+                <span>Play game</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="level-menu-button" type="button">
+                <span class="button-icon" aria-hidden="true">01</span>
+                <span>Level selection</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="instructions-button" type="button">
+                <span class="button-icon" aria-hidden="true">?</span>
+                <span>Instructions</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="sound-settings-button" type="button">
+                <span class="button-icon" aria-hidden="true">♫</span>
+                <span>Sound settings</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button menu-button-exit" id="exit-button" type="button">
+                <span class="button-icon" aria-hidden="true">×</span>
+                <span>Exit game</span>
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </button>
+            </nav>
+          </div>
+
+          <div class="menu-art" aria-hidden="true">
+            <div class="art-label art-label-top"><span>UNIT 04</span><span>300 RPM</span></div>
+            <div class="turbine-art">
+              <div class="turbine-ring turbine-ring-outer"></div>
+              <div class="turbine-ring turbine-ring-inner"></div>
+              <div class="turbine-blades"></div>
+              <div class="turbine-hub"><span>FC</span></div>
+              <span class="turbine-light turbine-light-one"></span>
+              <span class="turbine-light turbine-light-two"></span>
             </div>
-            <div class="stat">
-              <span class="stat-label">Status</span>
-              <strong id="game-status">Ready</strong>
-            </div>
+            <div class="art-gear art-gear-one"></div>
+            <div class="art-gear art-gear-two"></div>
+            <div class="art-waterline"></div>
+            <div class="art-label art-label-bottom"><span>GENERATOR CORE</span><span>ENERGY 84%</span></div>
           </div>
+        </div>
 
-          <p class="message" id="game-message" aria-live="polite">
-            Select an adjacent tile to move.
-          </p>
-
-          <div class="panel-actions">
-            <button class="button button-secondary" id="reset-button" type="button">
-              Restart level
-            </button>
-            <button class="button button-primary" id="next-button" type="button" disabled>
-              Next level
-            </button>
-          </div>
-
-          <div class="legend" aria-label="Board legend">
-            <span><i class="legend-dot coil-dot"></i>Coil</span>
-            <span><i class="legend-dot wall-dot"></i>Barrier</span>
-            <span><i class="legend-dot goal-dot"></i>Flywheel</span>
-          </div>
-        </aside>
+        <div class="menu-footer">
+          <span>POWER STATION 07 <b>·</b> LOWER TURBINE HALL</span>
+          <span>PLAN YOUR ROUTE. EVERY MOVE COUNTS.</span>
+        </div>
       </section>
-      <footer>Plan your route. Every move counts.</footer>
+
+      <section class="game-screen is-hidden" id="game-screen" aria-label="Game">
+        <header class="topbar">
+          <div class="brand">
+            <p class="eyebrow">A turn-based strategy puzzle</p>
+            <h2>Flywheel <span>Coil</span> Challenge</h2>
+          </div>
+          <div class="game-top-actions">
+            <button class="button button-secondary" id="return-menu-button" type="button">
+              Main menu
+            </button>
+            <div class="level-picker">
+              <label for="level-select">Level</label>
+              <select id="level-select" aria-label="Choose a level"></select>
+            </div>
+          </div>
+        </header>
+
+        <section class="game-layout" aria-label="Game board">
+          <div class="board-frame">
+            <canvas
+              id="game-canvas"
+              aria-label="Game board. Click an adjacent tile to move the coil."
+            >
+              Your browser does not support the HTML canvas element.
+            </canvas>
+          </div>
+
+          <aside class="game-panel">
+            <div class="panel-heading">
+              <p class="eyebrow" id="level-name">Level 1</p>
+              <h3>Route the energy</h3>
+            </div>
+            <p class="instructions">
+              Guide the blue coil to the green flywheel. Move one tile at a time,
+              avoid the red barriers, and reach the goal before your turns run out.
+            </p>
+
+            <div class="stats" aria-live="polite">
+              <div class="stat">
+                <span class="stat-label">Turns left</span>
+                <strong id="turns-left">0</strong>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Status</span>
+                <strong id="game-status">Ready</strong>
+              </div>
+            </div>
+
+            <p class="message" id="game-message" aria-live="polite">
+              Select an adjacent tile to move.
+            </p>
+
+            <div class="panel-actions">
+              <button class="button button-secondary" id="reset-button" type="button">
+                Restart level
+              </button>
+              <button class="button button-primary" id="next-button" type="button" disabled>
+                Next level
+              </button>
+            </div>
+
+            <div class="legend" aria-label="Board legend">
+              <span><i class="legend-dot coil-dot"></i>Coil</span>
+              <span><i class="legend-dot wall-dot"></i>Barrier</span>
+              <span><i class="legend-dot goal-dot"></i>Flywheel</span>
+            </div>
+          </aside>
+        </section>
+        <footer>Plan your route. Every move counts.</footer>
+      </section>
     </main>
+
+    <dialog class="game-dialog" id="level-dialog" aria-labelledby="level-dialog-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Choose your route</p>
+          <h2 id="level-dialog-title">Level selection</h2>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close dialog">×</button>
+      </div>
+      <div class="level-options" id="level-options"></div>
+    </dialog>
+
+    <dialog class="game-dialog" id="instructions-dialog" aria-labelledby="instructions-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Field manual</p>
+          <h2 id="instructions-title">How to play</h2>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close dialog">×</button>
+      </div>
+      <ol class="instruction-list">
+        <li><span>01</span><p>Click a tile next to the blue coil to move one step.</p></li>
+        <li><span>02</span><p>Find a safe route around the steel barriers.</p></li>
+        <li><span>03</span><p>Reach the glowing flywheel before your turns run out.</p></li>
+      </ol>
+      <button class="button button-primary dialog-done" type="button" data-close-dialog>Got it</button>
+    </dialog>
+
+    <dialog class="game-dialog" id="sound-dialog" aria-labelledby="sound-dialog-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Audio controls</p>
+          <h2 id="sound-dialog-title">Sound settings</h2>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close dialog">×</button>
+      </div>
+      <label class="setting-row" for="sound-toggle">
+        <span><strong>Sound effects</strong><small>Menu and movement tones</small></span>
+        <input id="sound-toggle" type="checkbox" checked />
+      </label>
+      <label class="volume-setting" for="sound-volume">
+        <span><strong>Volume</strong><output id="volume-value" for="sound-volume">35%</output></span>
+        <input id="sound-volume" type="range" min="0" max="100" value="35" />
+      </label>
+    </dialog>
+
+    <dialog class="game-dialog" id="exit-dialog" aria-labelledby="exit-dialog-title">
+      <div class="dialog-heading">
+        <div>
+          <p class="eyebrow">Control deck</p>
+          <h2 id="exit-dialog-title">Ready to leave?</h2>
+        </div>
+        <button class="dialog-close" type="button" data-close-dialog aria-label="Close dialog">×</button>
+      </div>
+      <p class="dialog-copy">To exit the game, close this browser tab. Your progress in this session will end.</p>
+      <button class="button button-primary dialog-done" type="button" data-close-dialog>Return to menu</button>
+    </dialog>
   </body>
 </html>

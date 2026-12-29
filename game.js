@@ -68,12 +68,25 @@ const gameMessage = document.querySelector("#game-message");
 const resetButton = document.querySelector("#reset-button");
 const nextButton = document.querySelector("#next-button");
 const boardFrame = document.querySelector(".board-frame");
+const startMenu = document.querySelector("#start-menu");
+const gameScreen = document.querySelector("#game-screen");
+const levelOptions = document.querySelector("#level-options");
+const levelDialog = document.querySelector("#level-dialog");
+const instructionsDialog = document.querySelector("#instructions-dialog");
+const soundDialog = document.querySelector("#sound-dialog");
+const exitDialog = document.querySelector("#exit-dialog");
+const soundToggle = document.querySelector("#sound-toggle");
+const soundVolume = document.querySelector("#sound-volume");
+const volumeValue = document.querySelector("#volume-value");
 
 let currentLevelIndex = 0;
 let playerPosition;
 let turnsUsed = 0;
 let gameFinished = false;
 let boardLayout;
+let soundsEnabled = true;
+let effectsVolume = 0.35;
+let audioContext;
 
 function createLevelOptions() {
   levels.forEach((level, index) => {
@@ -81,6 +94,27 @@ function createLevelOptions() {
     option.value = index;
     option.textContent = `Level ${index + 1}: ${level.name}`;
     levelSelect.append(option);
+  });
+}
+
+function createLevelMenuOptions() {
+  levels.forEach((level, index) => {
+    const button = document.createElement("button");
+    const number = document.createElement("span");
+    const details = document.createElement("span");
+    const title = document.createElement("strong");
+    const subtitle = document.createElement("small");
+
+    button.className = "level-option";
+    button.type = "button";
+    number.className = "level-number";
+    number.textContent = String(index + 1).padStart(2, "0");
+    title.textContent = level.name;
+    subtitle.textContent = `${level.width} × ${level.height} board`;
+    details.append(title, subtitle);
+    button.append(number, details);
+    button.addEventListener("click", () => startGame(index));
+    levelOptions.append(button);
   });
 }
 
@@ -94,7 +128,46 @@ function loadLevel(index) {
   gameMessage.textContent = "Select an adjacent tile to move.";
   nextButton.disabled = true;
   updatePanel();
-  drawBoard();
+  if (!gameScreen.classList.contains("is-hidden")) drawBoard();
+}
+
+function startGame(index) {
+  loadLevel(index);
+  startMenu.classList.add("is-hidden");
+  gameScreen.classList.remove("is-hidden");
+  levelDialog.close();
+  window.requestAnimationFrame(drawBoard);
+  playTone(520, 0.12);
+}
+
+function showDialog(dialog) {
+  dialog.showModal();
+  playTone(420, 0.07);
+}
+
+function playTone(frequency, duration) {
+  if (!soundsEnabled || effectsVolume === 0) return;
+
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!audioContext) audioContext = new AudioContextClass();
+  if (audioContext.state === "suspended") void audioContext.resume();
+
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const now = audioContext.currentTime;
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(frequency, now);
+  gain.gain.setValueAtTime(effectsVolume * 0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.addEventListener("ended", () => {
+    oscillator.disconnect();
+    gain.disconnect();
+  }, { once: true });
+  oscillator.start(now);
+  oscillator.stop(now + duration);
 }
 
 function updatePanel() {
@@ -487,16 +560,53 @@ function moveToTile(x, y) {
   if (isAtGoal()) {
     gameFinished = true;
     gameMessage.textContent = "Flywheel powered! Level complete.";
+    playTone(740, 0.22);
   } else if (turnsUsed >= level.maxTurns) {
     gameFinished = true;
     gameMessage.textContent = "No turns left. Restart and try another route.";
+    playTone(180, 0.2);
   } else {
     gameMessage.textContent = "Good move. Keep guiding the coil.";
+    playTone(360, 0.07);
   }
 
   updatePanel();
   drawBoard();
 }
+
+document.querySelector("#play-button").addEventListener("click", () => startGame(0));
+document.querySelector("#level-menu-button").addEventListener("click", () => showDialog(levelDialog));
+document.querySelector("#instructions-button").addEventListener("click", () => showDialog(instructionsDialog));
+document.querySelector("#sound-settings-button").addEventListener("click", () => showDialog(soundDialog));
+document.querySelector("#exit-button").addEventListener("click", () => showDialog(exitDialog));
+
+document.querySelector("#return-menu-button").addEventListener("click", () => {
+  gameScreen.classList.add("is-hidden");
+  startMenu.classList.remove("is-hidden");
+  playTone(320, 0.08);
+});
+
+document.querySelectorAll("[data-close-dialog]").forEach((button) => {
+  button.addEventListener("click", () => {
+    button.closest("dialog").close();
+  });
+});
+
+document.querySelectorAll("dialog").forEach((dialog) => {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+});
+
+soundToggle.addEventListener("change", () => {
+  soundsEnabled = soundToggle.checked;
+  playTone(520, 0.1);
+});
+
+soundVolume.addEventListener("input", () => {
+  effectsVolume = Number(soundVolume.value) / 100;
+  volumeValue.value = `${soundVolume.value}%`;
+});
 
 canvas.addEventListener("click", (event) => {
   if (!boardLayout) return;
@@ -513,15 +623,18 @@ levelSelect.addEventListener("change", () => {
 
 resetButton.addEventListener("click", () => {
   loadLevel(currentLevelIndex);
+  playTone(300, 0.1);
 });
 
 nextButton.addEventListener("click", () => {
   if (currentLevelIndex < levels.length - 1 && isAtGoal()) {
     loadLevel(currentLevelIndex + 1);
+    playTone(620, 0.12);
   }
 });
 
 const resizeObserver = new ResizeObserver(drawBoard);
 resizeObserver.observe(boardFrame);
 createLevelOptions();
+createLevelMenuOptions();
 loadLevel(0);
