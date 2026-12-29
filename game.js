@@ -223,6 +223,8 @@ const exitDialog = document.querySelector("#exit-dialog");
 const soundToggle = document.querySelector("#sound-toggle");
 const soundVolume = document.querySelector("#sound-volume");
 const volumeValue = document.querySelector("#volume-value");
+const progressNotice = document.querySelector("#progress-notice");
+const progressStorageKey = "flywheel-coil-challenge-progress-v1";
 
 let currentLevelIndex = 0;
 let marble;
@@ -250,6 +252,105 @@ const polarityBlocks = [
 let selectedPolarityBlock = 0;
 let draggingPolarityBlock = false;
 let polarityAnimationFrame = 0;
+let levelProgress = { unlockedThrough: 0, completedLevels: [] };
+
+function setProgressNotice(message, isError = false) {
+  progressNotice.textContent = message;
+  progressNotice.dataset.state = isError ? "error" : "ready";
+}
+
+function getDefaultProgress() {
+  return { unlockedThrough: 0, completedLevels: [] };
+}
+
+function loadProgress() {
+  let savedProgress;
+  try {
+    savedProgress = window.localStorage.getItem(progressStorageKey);
+  } catch (error) {
+    console.error("Unable to read saved level progress.", error);
+    setProgressNotice("Progress storage is unavailable. Unlocks will last only for this session.", true);
+    return getDefaultProgress();
+  }
+
+  if (savedProgress === null) return getDefaultProgress();
+
+  let parsedProgress;
+  try {
+    parsedProgress = JSON.parse(savedProgress);
+  } catch (error) {
+    console.error("Saved level progress is not valid JSON.", error);
+    setProgressNotice("Saved progress could not be read. New unlocks will last only for this session.", true);
+    return getDefaultProgress();
+  }
+
+  const completedLevels = parsedProgress && parsedProgress.completedLevels;
+  const unlockedThrough = parsedProgress && parsedProgress.unlockedThrough;
+  const hasValidShape = parsedProgress
+    && parsedProgress.version === 1
+    && Number.isInteger(unlockedThrough)
+    && unlockedThrough >= 0
+    && unlockedThrough < levels.length
+    && Array.isArray(completedLevels)
+    && completedLevels.every((index) => Number.isInteger(index) && index >= 0 && index < levels.length);
+  const uniqueCompletedLevels = hasValidShape ? [...new Set(completedLevels)] : [];
+  const hasValidProgression = hasValidShape
+    && uniqueCompletedLevels.every((index) => index <= unlockedThrough)
+    && Array.from({ length: unlockedThrough }, (_, index) => index)
+      .every((index) => uniqueCompletedLevels.includes(index));
+
+  if (!hasValidProgression) {
+    console.error("Saved level progress has an invalid shape or progression.");
+    setProgressNotice("Saved progress is invalid. New unlocks will last only for this session.", true);
+    return getDefaultProgress();
+  }
+
+  return { unlockedThrough, completedLevels: uniqueCompletedLevels };
+}
+
+function getLevelProgressState(index) {
+  if (levelProgress.completedLevels.includes(index)) return "completed";
+  return index <= levelProgress.unlockedThrough ? "unlocked" : "locked";
+}
+
+function updateProgressOptions() {
+  levels.forEach((level, index) => {
+    const state = getLevelProgressState(index);
+    const stateLabel = state.charAt(0).toUpperCase() + state.slice(1);
+    const button = levelOptions.querySelectorAll(".level-option")[index];
+    const stateText = button.querySelector(".level-option-state");
+
+    button.dataset.state = state;
+    button.disabled = state === "locked";
+    button.setAttribute("aria-label", `Level ${index + 1}: ${level.name}, ${stateLabel}`);
+    stateText.textContent = stateLabel;
+
+    const option = levelSelect.options[index];
+    option.disabled = state === "locked";
+    option.textContent = `Level ${index + 1}: ${level.name} · ${stateLabel}`;
+  });
+}
+
+function recordLevelCompletion(index) {
+  const completedLevels = [...new Set([...levelProgress.completedLevels, index])].sort((a, b) => a - b);
+  const nextProgress = {
+    unlockedThrough: Math.max(levelProgress.unlockedThrough, Math.min(index + 1, levels.length - 1)),
+    completedLevels,
+  };
+  const serializedProgress = JSON.stringify({ version: 1, ...nextProgress });
+
+  levelProgress = nextProgress;
+  updateProgressOptions();
+  try {
+    window.localStorage.setItem(progressStorageKey, serializedProgress);
+    setProgressNotice("Progress is saved in this browser. Completed levels can be replayed.");
+    return true;
+  } catch (error) {
+    console.error("Unable to save level progress.", error);
+    setProgressNotice("This level is complete, but progress could not be saved and will be lost when this page closes.", true);
+    return false;
+  }
+}
 
 function createLevelOptions() {
   levels.forEach((level, index) => {
@@ -267,6 +368,7 @@ function createLevelMenuOptions() {
     const details = document.createElement("span");
     const title = document.createElement("strong");
     const subtitle = document.createElement("small");
+    const stateText = document.createElement("small");
 
     button.className = "level-option";
     button.type = "button";
@@ -274,9 +376,12 @@ function createLevelMenuOptions() {
     number.textContent = String(index + 1).padStart(2, "0");
     title.textContent = level.name;
     subtitle.textContent = `${level.width} × ${level.height} board`;
-    details.append(title, subtitle);
+    stateText.className = "level-option-state";
+    details.append(title, subtitle, stateText);
     button.append(number, details);
-    button.addEventListener("click", () => startGame(index));
+    button.addEventListener("click", () => {
+      if (getLevelProgressState(index) !== "locked") startGame(index);
+    });
     levelOptions.append(button);
   });
 }
@@ -334,6 +439,7 @@ function loadLevel(index) {
 }
 
 function startGame(index) {
+  if (getLevelProgressState(index) === "locked") return;
   loadLevel(index);
   startMenu.classList.add("is-hidden");
   gameScreen.classList.remove("is-hidden");
@@ -1606,14 +1712,19 @@ function updatePhysics(deltaTime) {
     }
 
     if (isAtGoal()) {
+      const progressSaved = recordLevelCompletion(currentLevelIndex);
       gameFinished = true;
       marble.velocityX = 0;
       marble.velocityY = 0;
       if (level.finalChallenge) {
         victoryStartedAt = performance.now();
-        gameMessage.textContent = "Final Flywheel online! All five challenges complete.";
+        gameMessage.textContent = progressSaved
+          ? "Final Flywheel online! All five challenges complete."
+          : "Final Flywheel online, but progress could not be saved.";
       } else {
-        gameMessage.textContent = "Flywheel powered! Level complete.";
+        gameMessage.textContent = progressSaved
+          ? "Flywheel powered! Level complete."
+          : "Level complete, but progress could not be saved.";
       }
       playTone(740, 0.22);
       return;
@@ -2159,7 +2270,12 @@ window.addEventListener("blur", () => {
 });
 
 levelSelect.addEventListener("change", () => {
-  loadLevel(Number(levelSelect.value));
+  const selectedIndex = Number(levelSelect.value);
+  if (getLevelProgressState(selectedIndex) === "locked") {
+    levelSelect.value = String(currentLevelIndex);
+    return;
+  }
+  loadLevel(selectedIndex);
   canvas.focus({ preventScroll: true });
   previousFrameTime = 0;
   startPhysicsLoop();
@@ -2187,8 +2303,10 @@ const micrometerResizeObserver = new ResizeObserver(drawMicrometer);
 micrometerResizeObserver.observe(micrometerCanvas);
 const polarityResizeObserver = new ResizeObserver(renderPolarityScene);
 polarityResizeObserver.observe(polarityCanvas);
+levelProgress = loadProgress();
 createLevelOptions();
 createLevelMenuOptions();
+updateProgressOptions();
 loadLevel(0);
 updateDialReadout();
 updatePolarityControls();

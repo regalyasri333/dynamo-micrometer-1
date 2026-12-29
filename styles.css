@@ -1293,6 +1293,17 @@ footer {
   gap: 0.65rem;
 }
 
+.progress-notice {
+  margin: -0.25rem 0 1rem;
+  color: #a9bac0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.progress-notice[data-state="error"] {
+  color: #ff9a8d;
+}
+
 .level-option {
   display: grid;
   min-height: 5rem;
@@ -1313,6 +1324,23 @@ footer {
   transform: translateY(-2px);
   border-color: var(--accent);
   background: #263d49;
+}
+
+.level-option:disabled,
+.level-option:disabled:hover {
+  transform: none;
+  border-color: #34434b;
+  background: #19262e;
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.level-option[data-state="unlocked"] {
+  border-color: rgb(255 208 120 / 48%);
+}
+
+.level-option[data-state="completed"] {
+  border-color: rgb(85 214 190 / 62%);
 }
 
 .level-number {
@@ -1342,6 +1370,27 @@ footer {
 .setting-row small {
   color: var(--muted);
   font-size: 0.72rem;
+}
+
+.level-option small.level-option-state {
+  margin-top: 0.3rem;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.level-option[data-state="locked"] .level-option-state {
+  color: #9aabba;
+}
+
+.level-option[data-state="unlocked"] .level-option-state {
+  color: #ffd078;
+}
+
+.level-option[data-state="completed"] .level-option-state,
+.level-option[data-state="completed"] .level-number {
+  color: #73e5ce;
 }
 
 .instruction-list {
