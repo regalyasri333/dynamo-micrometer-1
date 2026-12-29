@@ -52,7 +52,7 @@ const levels = [
     ],
   },
   {
-    name: "Narrow Passage",
+    name: "Turbine Backspin",
     width: 9,
     height: 6,
     start: { x: 0.7 },
@@ -68,6 +68,16 @@ const levels = [
       { x1: 5.8, y1: 4.35, x2: 7, y2: 4.7 },
       { x1: 7, y1: 4.7, x2: 8.75, y2: 4.7 },
     ],
+    bridge: { name: "Turbine span", x1: 5.05, y1: 3.9, x2: 5.8, y2: 4.35, calibrationSteps: 160 },
+    turbine: { x: 4.8, y: 1.65, radius: 0.72, speed: 2.8 },
+    backspin: {
+      firstDelay: 5.5,
+      period: 8.5,
+      duration: 0.8,
+      warningDuration: 1.6,
+      torque: 12,
+      zone: { x1: 4.1, x2: 6.25 },
+    },
     obstacles: [
       { x: 1.45, width: 0.42, height: 0.56 },
       { x: 4.1, width: 0.45, height: 0.68 },
@@ -218,10 +228,11 @@ function createLevelMenuOptions() {
 }
 
 function loadLevel(index) {
+  const level = levels[index];
   currentLevelIndex = index;
   gameFinished = false;
   elapsedGameTime = 0;
-  if (levels[index].tutorial) {
+  if (level.tutorial) {
     tutorialDialMoved = false;
     if (dialAnimationFrame) window.cancelAnimationFrame(dialAnimationFrame);
     dialAnimationFrame = 0;
@@ -240,14 +251,18 @@ function loadLevel(index) {
   }
   resetMarble();
   levelSelect.value = String(index);
-  levelName.textContent = `Level ${index + 1} · ${levels[index].name}`;
-  gameMessage.textContent = levels[index].tutorial
-    ? "Take your time; follow the training steps before crossing the bridge."
-    : levels[index].bridges
-      ? "Twin lanes, two targets: match opposite poles, calibrate each bridge, and time your moves around the fast machinery."
-      : levels[index].bridge
-    ? "Pair opposite poles and set the micrometer to 1.25 mm to bridge the gap."
-    : "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
+  levelName.textContent = `Level ${index + 1} · ${level.name}`;
+  if (level.tutorial) {
+    gameMessage.textContent = "Take your time; follow the training steps before crossing the bridge.";
+  } else if (level.bridges) {
+    gameMessage.textContent = "Twin lanes, two targets: match opposite poles, calibrate each bridge, and time your moves around the fast machinery.";
+  } else if (level.backspin) {
+    gameMessage.textContent = "Watch the turbine warning. Match opposite poles, set 1.60 mm, and cross only when the backspin surge has passed.";
+  } else if (level.bridge) {
+    gameMessage.textContent = "Pair opposite poles and set the micrometer to 1.25 mm to bridge the gap.";
+  } else {
+    gameMessage.textContent = "Use ←/→ or A/D to roll. Press ↑ or Space to jump.";
+  }
   nextButton.disabled = true;
   updateBridgeStatus();
   updateTutorial();
@@ -524,12 +539,40 @@ function getBridgeTargets(level = levels[currentLevelIndex]) {
   return level.bridges || (level.bridge ? [level.bridge] : []);
 }
 
+function getBackspinState(level = levels[currentLevelIndex]) {
+  const backspin = level.backspin;
+  if (!backspin) return { active: false, warning: false, secondsUntil: Infinity };
+
+  const timeSinceFirstSpike = elapsedGameTime - backspin.firstDelay;
+  if (timeSinceFirstSpike < 0) {
+    const secondsUntil = -timeSinceFirstSpike;
+    return {
+      active: false,
+      warning: secondsUntil <= backspin.warningDuration,
+      secondsUntil,
+    };
+  }
+
+  const phase = timeSinceFirstSpike % backspin.period;
+  if (phase < backspin.duration) {
+    return { active: true, warning: false, secondsUntil: 0 };
+  }
+
+  const secondsUntil = backspin.period - phase;
+  return {
+    active: false,
+    warning: secondsUntil <= backspin.warningDuration,
+    secondsUntil,
+  };
+}
+
 function getBridgeState(level = levels[currentLevelIndex], bridge) {
   const targets = getBridgeTargets(level);
   if (bridge) {
     const connected = getPolarityState().connected;
     const calibrated = dialSteps === bridge.calibrationSteps;
-    return { available: true, stable: connected && calibrated, connected, calibrated };
+    const surgeActive = getBackspinState(level).active;
+    return { available: true, stable: connected && calibrated && !surgeActive, connected, calibrated, surgeActive };
   }
   if (targets.length === 0) {
     return { available: false, stable: false, connected: false, calibrated: false, bridges: [] };
@@ -556,11 +599,19 @@ function updateBridgeStatus() {
     statusType = "inactive";
   } else {
     const states = targets.map((bridge) => getBridgeState(level, bridge));
+    const backspinState = getBackspinState(level);
     bridgeTarget.textContent = targets
       .map((bridge, index) => `${bridge.name || `Bridge ${index + 1}`} ${(bridge.calibrationSteps * 0.01).toFixed(2)} mm`)
       .join(" · ");
 
-    if (targets.length === 1) {
+    if (backspinState.active) {
+      statusText = "Backspin spike! The bridge is unstable—stay on solid ground.";
+      statusType = "danger";
+    } else if (backspinState.warning) {
+      const seconds = Math.max(1, Math.ceil(backspinState.secondsUntil));
+      statusText = `Turbine warning: backspin in ${seconds}s. Clear the bridge or wait for calm.`;
+      statusType = "warning";
+    } else if (targets.length === 1) {
       const state = states[0];
       const requiredValue = (targets[0].calibrationSteps * 0.01).toFixed(2);
       statusText = state.connected
@@ -974,6 +1025,18 @@ function drawBoard() {
   }
   context.restore();
 
+  if (level.turbine) {
+    const backspinState = getBackspinState(level);
+    const rotationDirection = backspinState.active ? -1.6 : 1;
+    drawTurbine(
+      left + level.turbine.x * unit,
+      top + level.turbine.y * unit,
+      level.turbine.radius * unit,
+      !backspinState.active,
+      elapsedGameTime * level.turbine.speed * rotationDirection,
+    );
+  }
+
   for (const platform of level.platforms) drawPlatform(platform);
   for (const bridge of getBridgeTargets(level)) {
     drawBridge(bridge, getBridgeState(level, bridge).stable);
@@ -991,6 +1054,7 @@ function drawBoard() {
     if (obstacle.moving) drawObstacleMotionTrack(obstacle, level);
     drawObstacle(obstacle, level);
   }
+  drawBackspinWarning(level);
 
   const goalSurface = getSurfaceY(level, level.goal.x);
   if (goalSurface !== null) {
@@ -1164,6 +1228,34 @@ function drawObstacleMotionTrack(obstacle, level) {
   context.restore();
 }
 
+function drawBackspinWarning(level) {
+  const state = getBackspinState(level);
+  if (!state.warning && !state.active) return;
+
+  const { left, top, unit } = boardLayout;
+  const warningText = state.active
+    ? "BACKSPIN ACTIVE · BRIDGE UNSTABLE"
+    : `BACKSPIN IN ${Math.max(1, Math.ceil(state.secondsUntil))}s · CLEAR THE SPAN`;
+  const fontSize = Math.max(9, unit * 0.12);
+  context.save();
+  context.font = `800 ${fontSize}px system-ui, sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const labelWidth = Math.min(context.measureText(warningText).width + unit * 0.3, unit * 8.6);
+  const labelHeight = fontSize * 1.8;
+  const labelX = left + boardLayout.unit * level.width / 2 - labelWidth / 2;
+  const labelY = top + unit * 0.18;
+  roundedRect(labelX, labelY, labelWidth, labelHeight, 5);
+  context.fillStyle = state.active ? "rgb(103 27 25 / 92%)" : "rgb(94 60 22 / 90%)";
+  context.fill();
+  context.strokeStyle = state.active ? "#ff8175" : "#ffd078";
+  context.lineWidth = Math.max(1, unit * 0.02);
+  context.stroke();
+  context.fillStyle = state.active ? "#ffe0d8" : "#ffe5ad";
+  context.fillText(warningText, labelX + labelWidth / 2, labelY + labelHeight / 2, labelWidth - unit * 0.16);
+  context.restore();
+}
+
 function getObstacleBounds(obstacle, level) {
   const moving = obstacle.moving;
   const angle = moving ? elapsedGameTime * moving.speed + moving.phase : 0;
@@ -1266,6 +1358,10 @@ function updatePhysics(deltaTime) {
     }
     if (braking) marble.velocityX *= Math.exp(-8 * substep);
     marble.velocityX = Math.max(-level.maxSpeed, Math.min(level.maxSpeed, marble.velocityX));
+    if (level.backspin && getBackspinState(level).active
+      && marble.x >= level.backspin.zone.x1 && marble.x <= level.backspin.zone.x2) {
+      marble.velocityX = Math.max(-level.maxSpeed, marble.velocityX - level.backspin.torque * substep);
+    }
     marble.velocityY = Math.min(marble.velocityY + level.gravity * substep, 12);
     marble.onGround = false;
 
@@ -1567,7 +1663,7 @@ function drawGear(x, y, radius, color) {
   context.restore();
 }
 
-function drawTurbine(x, y, radius, glowing) {
+function drawTurbine(x, y, radius, glowing, rotation = 0) {
   if (radius < 3) return;
 
   context.save();
@@ -1589,6 +1685,7 @@ function drawTurbine(x, y, radius, glowing) {
   context.stroke();
 
   context.translate(x, y);
+  context.rotate(rotation);
   for (let blade = 0; blade < 5; blade += 1) {
     context.save();
     context.rotate(blade * Math.PI * 2 / 5);

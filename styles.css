@@ -832,6 +832,24 @@ canvas {
   color: #8edbe9;
 }
 
+.bridge-relay[data-state="warning"] {
+  border-color: rgb(255 194 105 / 65%);
+  box-shadow: inset 0 0 1rem rgb(255 176 77 / 10%);
+}
+
+.bridge-relay[data-state="warning"] p {
+  color: #ffd078;
+}
+
+.bridge-relay[data-state="danger"] {
+  border-color: rgb(255 112 102 / 72%);
+  box-shadow: inset 0 0 1rem rgb(255 82 70 / 12%);
+}
+
+.bridge-relay[data-state="danger"] p {
+  color: #ff9a8d;
+}
+
 .bridge-relay[data-state="unstable"] p {
   color: #ffc078;
 }
