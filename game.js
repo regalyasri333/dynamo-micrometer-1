@@ -135,23 +135,50 @@ const levels = [
     height: 7,
     start: { x: 0.7 },
     goal: { x: 9.15, radius: 0.48 },
-    acceleration: 16,
-    maxSpeed: 5.2,
+    acceleration: 19,
+    maxSpeed: 6.4,
     gravity: 17,
-    jumpSpeed: 7.8,
-    platforms: [
-      { x1: 0.25, y1: 5.8, x2: 2.2, y2: 5.8 },
-      { x1: 2.2, y1: 5.8, x2: 3.4, y2: 4.65 },
-      { x1: 3.4, y1: 4.65, x2: 4.9, y2: 4.65 },
-      { x1: 5.55, y1: 4.65, x2: 6.6, y2: 5.35 },
-      { x1: 6.6, y1: 5.35, x2: 7.5, y2: 5.35 },
-      { x1: 7.85, y1: 5.2, x2: 8.55, y2: 4.75 },
-      { x1: 8.55, y1: 4.75, x2: 9.75, y2: 4.75 },
+    jumpSpeed: 8.4,
+    finalChallenge: true,
+    lanes: [
+      { name: "LOWER RUN", route: "lower", surfaceY: 5.8, x: 0.45, y: 6.5 },
+      { name: "UPPER RUN", route: "upper", surfaceY: 4.2, x: 2.5, y: 3.85 },
     ],
+    platforms: [
+      { x1: 0.25, y1: 5.8, x2: 2, y2: 5.8 },
+      { x1: 2, y1: 5.8, x2: 3.1, y2: 5.8 },
+      { x1: 3.8, y1: 5.8, x2: 4.95, y2: 5.8 },
+      { x1: 5.6, y1: 5.8, x2: 7.3, y2: 5.8 },
+      { x1: 7.3, y1: 5.8, x2: 7.95, y2: 4.75 },
+      { x1: 2.35, y1: 4.2, x2: 3.4, y2: 4.2 },
+      { x1: 4.05, y1: 4.2, x2: 4.95, y2: 4.2 },
+      { x1: 5.6, y1: 4.2, x2: 7.3, y2: 4.2 },
+      { x1: 7.3, y1: 4.2, x2: 7.95, y2: 4.75 },
+      { x1: 7.95, y1: 4.75, x2: 9.75, y2: 4.75 },
+    ],
+    bridges: [
+      { name: "Lower gate I", lane: "lower", x1: 3.1, y1: 5.8, x2: 3.8, y2: 5.8, calibrationSteps: 150 },
+      { name: "Upper gate I", lane: "upper", x1: 3.4, y1: 4.2, x2: 4.05, y2: 4.2, calibrationSteps: 125 },
+      { name: "Lower gate II", lane: "lower", x1: 4.95, y1: 5.8, x2: 5.6, y2: 5.8, calibrationSteps: 200 },
+      { name: "Upper gate II", lane: "upper", x1: 4.95, y1: 4.2, x2: 5.6, y2: 4.2, calibrationSteps: 175 },
+    ],
+    turbine: { x: 5, y: 1.45, radius: 0.9, speed: 3.1 },
+    backspin: {
+      firstDelay: 6.5,
+      period: 10.5,
+      duration: 2.3,
+      warningDuration: 1.8,
+      torque: 12.5,
+      zone: { x1: 1.8, x2: 9.6 },
+    },
     obstacles: [
-      { x: 1.55, width: 0.45, height: 0.64 },
-      { x: 4.05, width: 0.45, height: 0.68 },
-      { x: 8.75, width: 0.42, height: 0.6 },
+      { x: 2.5, width: 0.38, height: 0.58, moving: { range: 0.12, speed: 6.5, phase: 0.2 } },
+      { x: 2.65, width: 0.38, height: 0.52, moving: { range: 0.12, speed: 7, phase: 1.3 } },
+      { x: 4.15, width: 0.4, height: 0.58, moving: { range: 0.1, speed: 7.2, phase: 2.1 } },
+      { x: 4.25, width: 0.38, height: 0.52, moving: { range: 0.1, speed: 6.8, phase: 0.8 } },
+      { x: 6.15, width: 0.4, height: 0.58, moving: { range: 0.13, speed: 7.6, phase: 2.6 } },
+      { x: 6.25, width: 0.4, height: 0.52, moving: { range: 0.13, speed: 7.3, phase: 0.4 } },
+      { x: 8.45, width: 0.42, height: 0.6, moving: { range: 0.16, speed: 8, phase: 1.7 } },
     ],
   },
 ];
@@ -200,6 +227,7 @@ const volumeValue = document.querySelector("#volume-value");
 let currentLevelIndex = 0;
 let marble;
 let gameFinished = false;
+let victoryStartedAt = 0;
 let boardLayout;
 let animationFrame = 0;
 let previousFrameTime = 0;
@@ -257,6 +285,7 @@ function loadLevel(index) {
   const level = levels[index];
   currentLevelIndex = index;
   gameFinished = false;
+  victoryStartedAt = 0;
   elapsedGameTime = 0;
   if (level.tutorial) {
     tutorialDialMoved = false;
@@ -278,7 +307,9 @@ function loadLevel(index) {
   resetMarble();
   levelSelect.value = String(index);
   levelName.textContent = `Level ${index + 1} · ${level.name}`;
-  if (level.tutorial) {
+  if (level.finalChallenge) {
+    gameMessage.textContent = "Final challenge: choose a split lane, pair opposite poles, calibrate each bridge, and watch for powerful backspin.";
+  } else if (level.tutorial) {
     gameMessage.textContent = "Take your time; follow the training steps before crossing the bridge.";
   } else if (level.pressure) {
     gameMessage.textContent = "Adjust the micrometer only during low pressure. Match opposite poles and clear each bridge before the next surge.";
@@ -711,21 +742,39 @@ function updateBridgeStatus() {
         : `Unstable — pair opposite poles and set ${requiredValue} mm.`;
       statusType = state.stable ? "stable" : "unstable";
     } else {
-      const nextBridgeIndex = targets.findIndex((bridge) => marble.x < bridge.x2 + marble.radius);
+      const marbleSurfaceY = marble.y + marble.radius;
+      const activeLane = level.finalChallenge
+        ? level.lanes.reduce((closest, lane) => (
+          Math.abs(lane.surfaceY - marbleSurfaceY) < Math.abs(closest.surfaceY - marbleSurfaceY)
+            ? lane
+            : closest
+        ))
+        : null;
+      const routeTargets = activeLane
+        ? targets.filter((bridge) => bridge.lane === activeLane.route)
+        : targets;
+      const routeStates = routeTargets.map((bridge) => getBridgeState(level, bridge));
+      const nextBridgeIndex = routeTargets.findIndex((bridge) => marble.x < bridge.x2 + marble.radius);
       if (nextBridgeIndex === -1) {
-        statusText = "Both bridge spans crossed — continue to the flywheel.";
+        statusText = activeLane
+          ? `${activeLane.name.toLowerCase()} cleared — merge at the flywheel.`
+          : "Both bridge spans crossed — continue to the flywheel.";
         statusType = "stable";
-      } else if (!states[nextBridgeIndex].connected) {
-        statusText = "Pair opposite poles to activate the bridge relays.";
+      } else if (!routeStates[nextBridgeIndex].connected) {
+        const nextBridge = routeTargets[nextBridgeIndex];
+        const requiredValue = (nextBridge.calibrationSteps * 0.01).toFixed(2);
+        statusText = level.finalChallenge
+          ? `${nextBridge.name}: pair opposite poles and set ${requiredValue} mm.`
+          : "Pair opposite poles to activate the bridge relays.";
         statusType = "unstable";
       } else {
-        const nextBridge = targets[nextBridgeIndex];
-        const nextState = states[nextBridgeIndex];
+        const nextBridge = routeTargets[nextBridgeIndex];
+        const nextState = routeStates[nextBridgeIndex];
         const requiredValue = (nextBridge.calibrationSteps * 0.01).toFixed(2);
         statusText = nextState.stable
           ? `${nextBridge.name} stable — time your crossing with the moving machinery.`
           : `${nextBridge.name}: set the micrometer to ${requiredValue} mm.`;
-        statusType = nextState.stable ? "stable" : states.some((state) => state.stable) ? "connected" : "unstable";
+        statusType = nextState.stable ? "stable" : routeStates.some((state) => state.stable) ? "connected" : "unstable";
       }
     }
   }
@@ -1165,6 +1214,7 @@ function drawBoard() {
   }
   drawMarble();
   drawBolts(frameX, frameY, frameWidth, frameHeight, Math.max(3, unit * 0.045));
+  if (level.finalChallenge && gameFinished) drawVictoryAnimation(level);
 }
 
 function drawPlatform(platform) {
@@ -1368,6 +1418,63 @@ function drawLevelWarning(level) {
   context.restore();
 }
 
+function drawVictoryAnimation(level) {
+  const { left, top, unit } = boardLayout;
+  const boardWidth = unit * level.width;
+  const boardHeight = unit * level.height;
+  const elapsed = (performance.now() - victoryStartedAt) / 1000;
+  const goalSurface = getSurfaceY(level, level.goal.x);
+  const goalX = left + level.goal.x * unit;
+  const goalY = top + (goalSurface - 0.4) * unit;
+
+  context.save();
+  for (let ring = 0; ring < 3; ring += 1) {
+    const progress = (elapsed * 0.9 + ring / 3) % 1;
+    context.globalAlpha = 1 - progress;
+    context.strokeStyle = ring % 2 === 0 ? "#65f5d2" : "#ffd276";
+    context.lineWidth = Math.max(2, unit * 0.035);
+    context.beginPath();
+    context.arc(goalX, goalY, unit * (0.45 + progress * 1.7), 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  for (let particle = 0; particle < 32; particle += 1) {
+    const progress = (elapsed * 0.42 + particle / 32) % 1;
+    const startX = (particle * 47 % 101) / 101;
+    const x = left + (startX + Math.sin(elapsed * 2.4 + particle) * 0.025) * boardWidth;
+    const y = top + progress * boardHeight;
+    const size = Math.max(2, unit * (0.035 + (particle % 3) * 0.012));
+    context.globalAlpha = 1 - progress * 0.45;
+    context.fillStyle = particle % 2 === 0 ? "#62f0d2" : "#ffd276";
+    context.save();
+    context.translate(x, y);
+    context.rotate(elapsed * 2 + particle);
+    context.fillRect(-size / 2, -size / 2, size, size * 1.8);
+    context.restore();
+  }
+
+  const bannerWidth = Math.min(boardWidth * 0.82, unit * 6.6);
+  const bannerHeight = unit * 0.76;
+  const bannerX = left + (boardWidth - bannerWidth) / 2;
+  const bannerY = top + unit * 0.56;
+  context.globalAlpha = Math.min(1, elapsed * 3);
+  roundedRect(bannerX, bannerY, bannerWidth, bannerHeight, Math.max(5, unit * 0.08));
+  context.fillStyle = "rgb(7 22 28 / 94%)";
+  context.fill();
+  context.strokeStyle = "#65f5d2";
+  context.lineWidth = Math.max(2, unit * 0.035);
+  context.stroke();
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#eafff8";
+  context.font = `900 ${Math.max(11, unit * 0.17)}px system-ui, sans-serif`;
+  context.fillText("FINAL FLYWHEEL ONLINE", left + boardWidth / 2, bannerY + bannerHeight * 0.38, bannerWidth - unit * 0.22);
+  context.fillStyle = "#8eead6";
+  context.font = `750 ${Math.max(8, unit * 0.095)}px system-ui, sans-serif`;
+  context.fillText("ALL FIVE CHALLENGES COMPLETE", left + boardWidth / 2, bannerY + bannerHeight * 0.72, bannerWidth - unit * 0.22);
+  context.restore();
+}
+
 function getObstacleBounds(obstacle, level) {
   const moving = obstacle.moving;
   const angle = moving ? elapsedGameTime * moving.speed + moving.phase : 0;
@@ -1437,13 +1544,14 @@ function startPhysicsLoop() {
 
 function updatePhysicsFrame(timestamp) {
   animationFrame = 0;
-  if (gameScreen.classList.contains("is-hidden") || gameFinished) return;
+  if (gameScreen.classList.contains("is-hidden")
+    || (gameFinished && !levels[currentLevelIndex].finalChallenge)) return;
 
   const deltaTime = previousFrameTime
     ? Math.min((timestamp - previousFrameTime) / 1000, 1 / 30)
     : 0;
   previousFrameTime = timestamp;
-  if (deltaTime > 0) updatePhysics(deltaTime);
+  if (deltaTime > 0 && !gameFinished) updatePhysics(deltaTime);
   drawBoard();
   updatePanel();
   animationFrame = window.requestAnimationFrame(updatePhysicsFrame);
@@ -1501,7 +1609,12 @@ function updatePhysics(deltaTime) {
       gameFinished = true;
       marble.velocityX = 0;
       marble.velocityY = 0;
-      gameMessage.textContent = "Flywheel powered! Level complete.";
+      if (level.finalChallenge) {
+        victoryStartedAt = performance.now();
+        gameMessage.textContent = "Final Flywheel online! All five challenges complete.";
+      } else {
+        gameMessage.textContent = "Flywheel powered! Level complete.";
+      }
       playTone(740, 0.22);
       return;
     }
